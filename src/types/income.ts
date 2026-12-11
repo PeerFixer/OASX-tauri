@@ -90,18 +90,25 @@ function trimTrailingZero(value: number): string {
   return fixed.endsWith(".0") ? fixed.slice(0, -2) : fixed;
 }
 
-export function formatIncomeValue(value: number): string {
+export function formatIncomeValue(
+  value: number,
+  resourceName?: string
+): string {
   if (!Number.isFinite(value) || value < 0) return "--";
+  if (resourceName === "jade") return String(Math.round(value));
   if (value >= 100_000_000) return `${trimTrailingZero(value / 100_000_000)}亿`;
   if (value >= 10_000) return `${trimTrailingZero(value / 10_000)}万`;
   return String(Math.round(value));
 }
 
-export function formatIncomeSignedValue(value: number | null): string {
+export function formatIncomeSignedValue(
+  value: number | null,
+  resourceName?: string
+): string {
   if (value === null || !Number.isFinite(value)) return "--";
   const rounded = Math.round(value);
   const sign = rounded > 0 ? "+" : rounded < 0 ? "-" : "";
-  return `${sign}${formatIncomeValue(Math.abs(rounded))}`;
+  return `${sign}${formatIncomeValue(Math.abs(rounded), resourceName)}`;
 }
 
 export function formatIncomeTimeLabel(collectedAt: string): string {
@@ -207,9 +214,13 @@ export function niceIncomeAxis(
   return { axisMin, axisMax, step };
 }
 
-export function formatIncomeAxisValue(value: number, span = 0): string {
+export function formatIncomeAxisValue(
+  value: number,
+  span = 0,
+  resourceName?: string
+): string {
   const rounded = Math.round(value);
-  if (span > 0 && span < 100_000) {
+  if (resourceName === "jade" || (span > 0 && span < 100_000)) {
     return rounded.toLocaleString();
   }
   const abs = Math.abs(rounded);

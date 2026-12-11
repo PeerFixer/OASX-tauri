@@ -125,7 +125,10 @@ const chartModel = computed(() => {
   const yTicks: Array<{ y: number; label: string }> = [];
   for (let v = axisMin; v <= axisMax + step * 0.001; v += step) {
     const y = PAD_T + PLOT_H - ((v - axisMin) / ySpan) * PLOT_H;
-    yTicks.push({ y, label: formatIncomeAxisValue(v, ySpan) });
+    yTicks.push({
+      y,
+      label: formatIncomeAxisValue(v, ySpan, selectedResource.value),
+    });
   }
 
   // Adaptive X labels (up to 6 evenly spaced)
@@ -468,7 +471,7 @@ watch(
             <span class="income-tile__name">{{ t(incomeResourceLabelKey(item.name)) }}</span>
           </div>
           <div class="income-tile__val tabular-nums">
-            {{ formatIncomeValue(item.value) }}
+            {{ formatIncomeValue(item.value, item.name) }}
           </div>
           <div
             class="income-tile__delta tabular-nums"
@@ -477,7 +480,7 @@ watch(
               'income-delta--down': item.delta !== null && item.delta < 0,
             }"
           >
-            {{ item.delta === null ? "--" : formatIncomeSignedValue(item.delta) }}
+            {{ item.delta === null ? "--" : formatIncomeSignedValue(item.delta, item.name) }}
           </div>
         </button>
       </div>
@@ -522,11 +525,11 @@ watch(
         <div v-if="rangeStats" class="income-stats-strip tabular-nums">
           <div class="income-stat">
             <span class="income-stat__label">{{ t("Income Stat First") }}</span>
-            <span class="income-stat__val">{{ formatIncomeValue(rangeStats.first) }}</span>
+            <span class="income-stat__val">{{ formatIncomeValue(rangeStats.first, selectedResource) }}</span>
           </div>
           <div class="income-stat">
             <span class="income-stat__label">{{ t("Income Stat Last") }}</span>
-            <span class="income-stat__val">{{ formatIncomeValue(rangeStats.last) }}</span>
+            <span class="income-stat__val">{{ formatIncomeValue(rangeStats.last, selectedResource) }}</span>
           </div>
           <div class="income-stat">
             <span class="income-stat__label">{{ t("Income Stat Change") }}</span>
@@ -537,7 +540,7 @@ watch(
                 'income-delta--down': rangeStats.change !== null && rangeStats.change < 0,
               }"
             >
-              {{ formatIncomeSignedValue(rangeStats.change) }}
+              {{ formatIncomeSignedValue(rangeStats.change, selectedResource) }}
             </span>
           </div>
           <div class="income-stat">

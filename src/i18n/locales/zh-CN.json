@@ -74,6 +74,7 @@
   "Tip": "提示",
   "Copy success": "复制成功",
   "Rename": "重命名",
+  "Rename Failed": "重命名失败，请检查后端服务状态或名称是否合法",
   "Delete": "删除",
   "Cancel": "取消",
   "Confirm": "确定",

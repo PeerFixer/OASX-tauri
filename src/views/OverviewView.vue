@@ -56,8 +56,11 @@ const logBuffer = computed(() => scriptStore.getLogBuffer(scriptName.value));
 
 const bulkMode = computed(() => scriptStore.getBulkScheduleMode(scriptName.value));
 const isBulkIdle = computed(() => bulkMode.value === "none");
-const hasBulkTasks = computed(
-  () => scriptStore.quickSchedulableTaskNames(scriptName.value).length > 0
+const hasBulkRunTasks = computed(
+  () => scriptStore.quickSchedulableTaskNames(scriptName.value, true).length > 0
+);
+const hasBulkWaitTasks = computed(
+  () => scriptStore.quickSchedulableTaskNames(scriptName.value, false).length > 0
 );
 
 const stateMeta = computed(() => {
@@ -221,11 +224,11 @@ function toggleGroup(key: QueueGroupKey): void {
   };
 }
 
-function canQuickSchedule(taskName: string): boolean {
+function canQuickSchedule(taskName: string, runNow = true): boolean {
   return (
     isBulkIdle.value &&
     busyTaskKey.value === null &&
-    scriptStore.canQuickScheduleTask(scriptName.value, taskName)
+    scriptStore.canQuickScheduleTask(scriptName.value, taskName, runNow)
   );
 }
 
@@ -264,7 +267,7 @@ async function handleBulkQuickSchedule(runNow: boolean): Promise<void> {
 }
 
 async function handleQuickSchedule(taskName: string, runNow: boolean): Promise<void> {
-  if (!canQuickSchedule(taskName)) return;
+  if (!canQuickSchedule(taskName, runNow)) return;
   busyTaskKey.value = `${taskName}:${runNow ? "run" : "wait"}`;
   try {
     const ok = await scriptStore.quickScheduleTask(
@@ -284,7 +287,7 @@ async function handleQuickSchedule(taskName: string, runNow: boolean): Promise<v
 }
 
 async function handleDisableTask(taskName: string): Promise<void> {
-  if (!canQuickSchedule(taskName)) return;
+  if (!canQuickSchedule(taskName, false)) return;
   busyTaskKey.value = `${taskName}:disable`;
   try {
     const ok = await scriptStore.toggleTaskEnabled(
@@ -391,7 +394,7 @@ watch(scriptName, () => {
           :title="t('Quick Run All')"
           :aria-label="t('Quick Run All')"
           :loading="bulkMode === 'runNow'"
-          :disabled="!isBulkIdle || !hasBulkTasks"
+          :disabled="!isBulkIdle || !hasBulkRunTasks"
           data-testid="bulk-quick-run"
           @click="handleBulkQuickSchedule(true)"
         >
@@ -403,7 +406,7 @@ watch(scriptName, () => {
           :title="t('Quick Wait All')"
           :aria-label="t('Quick Wait All')"
           :loading="bulkMode === 'waitNow'"
-          :disabled="!isBulkIdle || !hasBulkTasks"
+          :disabled="!isBulkIdle || !hasBulkWaitTasks"
           data-testid="bulk-quick-wait"
           @click="handleBulkQuickSchedule(false)"
         >
@@ -485,7 +488,7 @@ watch(scriptName, () => {
                     size="icon"
                     :title="t('Quick Run')"
                     :aria-label="t('Quick Run')"
-                    :disabled="!canQuickSchedule(filteredRunningTask.taskName)"
+                    :disabled="!canQuickSchedule(filteredRunningTask.taskName, true)"
                     @click="handleQuickSchedule(filteredRunningTask.taskName, true)"
                   >
                     <Zap :size="14" :stroke-width="1.8" />
@@ -495,7 +498,7 @@ watch(scriptName, () => {
                     size="icon"
                     :title="t('Quick Wait')"
                     :aria-label="t('Quick Wait')"
-                    :disabled="!canQuickSchedule(filteredRunningTask.taskName)"
+                    :disabled="!canQuickSchedule(filteredRunningTask.taskName, false)"
                     @click="handleQuickSchedule(filteredRunningTask.taskName, false)"
                   >
                     <Clock :size="14" :stroke-width="1.8" />

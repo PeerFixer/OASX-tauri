@@ -123,6 +123,13 @@ export const useScriptStore = defineStore("script", () => {
         onMessage: (msg: string) => handleWsMessage(name, msg),
         onStatus: (status: WsStatus) => {
           wsStatusMap[name] = status;
+          if (
+            (status === "error" || status === "closed") &&
+            instances[name]?.state === "running"
+          ) {
+            instances[name].state = "inactive";
+            instances[name].startedAt = null;
+          }
         },
       };
       wsHandlers.set(name, handlers);
@@ -174,17 +181,25 @@ export const useScriptStore = defineStore("script", () => {
     wsManager.send(name, "get_schedule");
   }
 
-  function canQuickScheduleTask(scriptName: string, taskName: string): boolean {
+  function canQuickScheduleTask(
+    scriptName: string,
+    taskName: string,
+    runNow = true
+  ): boolean {
     const normalized = taskName.trim();
     if (!normalized) return false;
     const inst = instances[scriptName];
     if (!inst) return false;
+    if (!runNow) return true;
     const isRunning = inst.state === "running";
     const runningName = inst.runningTask?.taskName.trim() ?? "";
     return !isRunning || runningName !== normalized;
   }
 
-  function quickSchedulableTaskNames(scriptName: string): string[] {
+  function quickSchedulableTaskNames(
+    scriptName: string,
+    runNow = true
+  ): string[] {
     const inst = instances[scriptName];
     if (!inst) return [];
     const names: string[] = [];
@@ -192,7 +207,7 @@ export const useScriptStore = defineStore("script", () => {
     const add = (raw?: string | null) => {
       const task = (raw ?? "").trim();
       if (!task || seen.has(task)) return;
-      if (!canQuickScheduleTask(scriptName, task)) return;
+      if (!canQuickScheduleTask(scriptName, task, runNow)) return;
       seen.add(task);
       names.push(task);
     };
@@ -280,7 +295,7 @@ export const useScriptStore = defineStore("script", () => {
     if (!source) return "skipped";
     if (getBulkScheduleMode(source) !== "none") return "skipped";
 
-    const taskNames = quickSchedulableTaskNames(source);
+    const taskNames = quickSchedulableTaskNames(source, runNow);
     if (taskNames.length === 0) return "skipped";
 
     bulkScheduleModeMap[source] = runNow ? "runNow" : "waitNow";

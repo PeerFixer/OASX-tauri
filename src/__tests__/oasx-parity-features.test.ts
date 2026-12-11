@@ -28,11 +28,15 @@ describe("Income formatters and chart math", () => {
     expect(formatIncomeValue(12500)).toBe("1.3万");
     expect(formatIncomeValue(20000)).toBe("2万");
     expect(formatIncomeValue(150_000_000)).toBe("1.5亿");
+    expect(formatIncomeValue(12543, "jade")).toBe("12543");
+    expect(formatIncomeValue(150_000_000, "jade")).toBe("150000000");
 
     expect(formatIncomeSignedValue(null)).toBe("--");
     expect(formatIncomeSignedValue(0)).toBe("0");
     expect(formatIncomeSignedValue(12000)).toBe("+1.2万");
     expect(formatIncomeSignedValue(-500)).toBe("-500");
+    expect(formatIncomeSignedValue(12543, "jade")).toBe("+12543");
+    expect(formatIncomeSignedValue(-12543, "jade")).toBe("-12543");
   });
 
   it("computes nice axis bounds and chart points", () => {
@@ -42,6 +46,7 @@ describe("Income formatters and chart math", () => {
     expect(axis.step).toBeGreaterThan(0);
     expect(formatIncomeAxisValue(18500, 5000)).toBe("18,500");
     expect(formatIncomeAxisValue(250000, 200000)).toBe("25万");
+    expect(formatIncomeAxisValue(250000, 200000, "jade")).toBe("250,000");
 
     const history: IncomeHistory = {
       scriptName: "oas",
@@ -227,7 +232,7 @@ describe("ScriptStore quick dispatch & bulk schedule", () => {
     vi.restoreAllMocks();
   });
 
-  it("excludes currently running task when script is running and dispatches pending/waiting tasks", async () => {
+  it("excludes running task from quick-run but includes it in quick-wait", async () => {
     const scriptStore = useScriptStore();
     const inst = scriptStore.ensureInstance("oas");
     inst.state = "running";
@@ -235,9 +240,15 @@ describe("ScriptStore quick dispatch & bulk schedule", () => {
     inst.pendingTasks = [{ taskName: "Exploration", nextRun: "2026-12-11 10:05:00" }];
     inst.waitingTasks = [{ taskName: "WantedQuests", nextRun: "2026-12-11 11:00:00" }];
 
-    expect(scriptStore.canQuickScheduleTask("oas", "Orochi")).toBe(false);
-    expect(scriptStore.canQuickScheduleTask("oas", "Exploration")).toBe(true);
-    expect(scriptStore.quickSchedulableTaskNames("oas")).toEqual([
+    expect(scriptStore.canQuickScheduleTask("oas", "Orochi", true)).toBe(false);
+    expect(scriptStore.canQuickScheduleTask("oas", "Orochi", false)).toBe(true);
+    expect(scriptStore.canQuickScheduleTask("oas", "Exploration", true)).toBe(true);
+    expect(scriptStore.quickSchedulableTaskNames("oas", true)).toEqual([
+      "Exploration",
+      "WantedQuests",
+    ]);
+    expect(scriptStore.quickSchedulableTaskNames("oas", false)).toEqual([
+      "Orochi",
       "Exploration",
       "WantedQuests",
     ]);
@@ -260,6 +271,7 @@ describe("ScriptStore quick dispatch & bulk schedule", () => {
 
     const waitResult = await scriptStore.bulkQuickScheduleTasks("oas", false);
     expect(waitResult).toBe("completed");
+    expect(syncSpy).toHaveBeenCalledWith("oas", "Orochi", "");
     expect(syncSpy).toHaveBeenCalledWith("oas", "Exploration", "");
     expect(syncSpy).toHaveBeenCalledWith("oas", "WantedQuests", "");
   });
@@ -336,7 +348,7 @@ describe("Workbench panels rendering", () => {
         baselineDate: "2026-12-10",
         items: [
           { name: "gold", value: 150000, delta: 20000 },
-          { name: "jade", value: 3200, delta: -100 },
+          { name: "jade", value: 12543, delta: -10250 },
         ],
       },
       error: null,
@@ -350,8 +362,8 @@ describe("Workbench panels rendering", () => {
         start: "2026-12-10",
         end: "2026-12-11",
         records: [
-          { dateKey: "2026-12-10", values: { gold: 130000, jade: 3300 } },
-          { dateKey: "2026-12-11", values: { gold: 150000, jade: 3200 } },
+          { dateKey: "2026-12-10", values: { gold: 130000, jade: 22793 } },
+          { dateKey: "2026-12-11", values: { gold: 150000, jade: 12543 } },
         ],
       },
       error: null,
@@ -362,6 +374,8 @@ describe("Workbench panels rendering", () => {
     await flushPromises();
     expect(wrapper.text()).toContain("15万");
     expect(wrapper.text()).toContain("+2万");
+    expect(wrapper.text()).toContain("12543");
+    expect(wrapper.text()).toContain("-10250");
     expect(wrapper.find("svg.income-chart-svg").exists()).toBe(true);
   });
 

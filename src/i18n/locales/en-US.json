@@ -142,6 +142,7 @@
   "Tip": "Tip",
   "Copy success": "Copy Success",
   "Rename": "Rename",
+  "Rename Failed": "Rename failed. Check server connection or config name.",
   "Delete": "Delete",
   "Cancel": "Cancel",
   "Confirm": "Confirm",

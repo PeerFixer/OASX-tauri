@@ -189,8 +189,9 @@ export const useNavStore = defineStore("nav", () => {
       return false;
     }
 
+    const trimmed = newName.trim();
     scriptStore.disconnectScript(oldName);
-    const ok = await oasApi.renameConfig(oldName, newName.trim());
+    const ok = await oasApi.renameConfig(oldName, trimmed);
     if (!ok) {
       scriptStore.connectScript(oldName);
       return false;
@@ -198,14 +199,14 @@ export const useNavStore = defineStore("nav", () => {
 
     const idx = navNameList.value.indexOf(oldName);
     if (idx !== -1) {
-      navNameList.value[idx] = newName.trim();
+      navNameList.value[idx] = trimmed;
     }
-    scriptStore.removeScript(oldName);
-    scriptStore.connectScript(newName.trim());
     if (selectedScript.value === oldName) {
-      selectedScript.value = newName.trim();
+      selectedScript.value = trimmed;
       selectedMenu.value = "Overview";
     }
+    scriptStore.removeScript(oldName);
+    scriptStore.connectScript(trimmed);
     return true;
   }
 

@@ -259,6 +259,9 @@ async function confirmRename(): Promise<void> {
     if (ok) {
       renameModalOpen.value = false;
       appStore.pushToast(t("Rename"), renameDraft.value.trim(), "success");
+    } else {
+      renameError.value = t("Rename Failed");
+      appStore.pushToast(t("Rename"), t("Rename Failed"), "error");
     }
   } finally {
     renameLoading.value = false;
