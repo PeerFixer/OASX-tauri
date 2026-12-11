@@ -1,0 +1,177 @@
+/* OASX 冷色数据工作台设计令牌与基础层
+ * 严格遵循 dev/ui-design-tokens.css 与 dev/ui-refactor-agent-brief.md */
+
+:root {
+  /* Cool neutral surfaces */
+  --canvas: #f4f6fa;
+  --rail: #f8f9fc;
+  --rail-border: #e4e8f0;
+  --rail-divider: #e6e9f0;
+  --rail-sub-line: #dfe3ec;
+  --rail-hover: #f0f2f7;
+  --surface: #ffffff;
+  --surface-soft: #fafbfd;
+  --surface-active: #e8ecf4;
+  --surface-control: #f1f3f7;
+
+  /* Borders */
+  --border: #dce1eb;
+  --border-subtle: #edf0f5;
+  --border-strong: #c9d2e3;
+  --border-hover: #b8c4d9;
+  --border-focus: #6d8dbb;
+
+  /* Text */
+  --text: #171a27;
+  --text-secondary: #596174;
+  --text-tertiary: #8b92a2;
+  --text-inverse: #ffffff;
+
+  /* Semantic accents */
+  --accent: #3e7e6a;
+  --accent-hover: #326b59;
+  --accent-soft: #eaf3ef;
+  --info: #416493;
+  --info-soft: #edf2f8;
+  --warning: #9a6700;
+  --warning-soft: #fdf6e7;
+  --danger: #c45b55;
+  --danger-hover: #ad4943;
+  --danger-soft: #fbefee;
+
+  /* Log high-contrast light palette */
+  --log-info: #416493;
+  --log-warning: #9a6700;
+  --log-error: #c45b55;
+  --log-timestamp: #596174;
+  --log-true: #3e7e6a;
+  --log-none: #6b5b95;
+  --log-divider: #3e7e6a;
+
+  /* Typography */
+  --font-ui:
+    "PingFang SC", "Microsoft YaHei UI", "Noto Sans SC",
+    "Hiragino Sans GB", sans-serif;
+  --font-mono: "SFMono-Regular", "Cascadia Mono", "Consolas", monospace;
+  --text-xs: 12px;
+  --text-sm: 13px;
+  --text-base: 15px;
+  --text-md: 16px;
+  --text-lg: 20px;
+  --text-xl: 24px;
+  --text-2xl: 27px;
+  --text-title: 46px;
+  --leading-copy: 1.7;
+  --leading-tight: 1.2;
+
+  /* Spacing */
+  --space-1: 4px;
+  --space-2: 6px;
+  --space-3: 8px;
+  --space-4: 12px;
+  --space-5: 16px;
+  --space-6: 20px;
+  --space-7: 24px;
+  --space-8: 30px;
+  --space-9: 36px;
+  --space-10: 48px;
+
+  /* Shape */
+  --radius-sm: 8px;
+  --radius-btn: 10px;
+  --radius-control: 12px;
+  --radius-notice: 14px;
+  --radius-card: 16px;
+  --radius-pill: 999px;
+
+  /* Elevation */
+  --shadow-card:
+    0 1px 2px rgb(16 24 40 / 4%),
+    0 12px 30px rgb(26 35 59 / 5%);
+  --shadow-popover:
+    0 12px 36px rgb(26 35 59 / 12%),
+    0 2px 6px rgb(26 35 59 / 6%);
+
+  /* Layout & Motion */
+  --rail-width: 264px;
+  --rail-width-compact: 84px;
+  --titlebar-height: 38px;
+  --content-max: 1660px;
+  --transition-fast: 150ms ease;
+  --focus-ring: 0 0 0 3px rgb(65 100 147 / 15%);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  min-width: 320px;
+  height: 100%;
+  background: var(--canvas);
+}
+
+body {
+  min-width: 320px;
+  height: 100%;
+  margin: 0;
+  color: var(--text);
+  background: var(--canvas);
+  font-family: var(--font-ui);
+  font-size: var(--text-base);
+  line-height: var(--leading-copy);
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+
+#app {
+  min-height: 100%;
+  height: 100%;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button,
+a {
+  -webkit-tap-highlight-color: transparent;
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+[tabindex]:focus-visible {
+  outline: 0;
+  box-shadow: var(--focus-ring);
+}
+
+::selection {
+  color: var(--text-inverse);
+  background: var(--accent);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
