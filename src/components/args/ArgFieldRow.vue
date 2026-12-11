@@ -95,7 +95,13 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="arg-row">
+  <div
+    class="arg-row"
+    :class="{
+      'arg-row--switch': item.type === 'boolean',
+      'arg-row--block': item.type === 'multi_line',
+    }"
+  >
     <div class="arg-row__info">
       <div class="arg-row__title-line">
         <span class="arg-row__title">{{ translatedTitle }}</span>
@@ -200,11 +206,20 @@ onUnmounted(() => {
 <style scoped>
 .arg-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(220px, 280px);
-  align-items: start;
+  grid-template-columns: minmax(0, 1fr) minmax(200px, 240px);
+  align-items: center;
   gap: 16px;
-  padding-block: 14px;
+  padding-block: 12px;
   border-bottom: 1px solid var(--border-subtle);
+}
+
+.arg-row--switch {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.arg-row--block {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
 }
 
 .arg-row:first-child {

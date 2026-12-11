@@ -91,7 +91,7 @@ function closeDrawer(): void {
   min-height: 0;
   overflow-y: auto;
   overflow-x: hidden;
-  padding: 16px 34px 40px;
+  padding: 14px 28px 28px;
   background: var(--canvas);
 }
 
@@ -100,7 +100,7 @@ function closeDrawer(): void {
   margin-inline: auto;
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: 16px;
 }
 
 .ui-workspace__notice {

@@ -5,6 +5,9 @@ import UiSelect from "@/components/ui/UiSelect.vue";
 import UiSwitch from "@/components/ui/UiSwitch.vue";
 import UiModal from "@/components/ui/UiModal.vue";
 import SidebarNav from "@/components/shell/SidebarNav.vue";
+import TimeInput from "@/components/args/TimeInput.vue";
+import DateTimeInput from "@/components/args/DateTimeInput.vue";
+import TimeDeltaInput from "@/components/args/TimeDeltaInput.vue";
 
 describe("Phase 1 UI Design Components", () => {
   it("UiSegmentedControl renders accessible tablist and supports arrow navigation", async () => {
@@ -117,5 +120,82 @@ describe("Phase 1 UI Design Components", () => {
 
     await wrapper.find('button[aria-label="设置"]').trigger("click");
     expect(wrapper.emitted("openSettings")).toBeTruthy();
+  });
+
+  it("TimeInput supports segmented keyboard editing and minute-precision popover", async () => {
+    const wrapper = mount(TimeInput, {
+      props: { modelValue: "05:15:30", ariaLabel: "Server Time" },
+      global: { stubs: { Teleport: true } },
+    });
+
+    // Shows HH:MM without seconds
+    const segs = wrapper.findAll(".tp-seg");
+    expect(segs).toHaveLength(2);
+    expect(segs[0].text()).toBe("05");
+    expect(segs[1].text()).toBe("15");
+
+    // Keyboard ArrowUp + Enter commits HH:MM:00
+    await segs[0].trigger("keydown", { key: "ArrowUp" });
+    await segs[0].trigger("keydown", { key: "Enter" });
+    expect(wrapper.emitted("change")?.[0]).toEqual(["06:15:00"]);
+
+    // Popover has no seconds column and selects preset
+    await wrapper.find("button.tp-icon-btn").trigger("click");
+    expect(wrapper.find('[role="dialog"]').exists()).toBe(true);
+    expect(wrapper.find('[data-col="seconds"]').exists()).toBe(false);
+
+    const preset = wrapper.findAll("button.tp-chip").find((b) => b.text() === "08:00");
+    expect(preset).toBeTruthy();
+    await preset!.trigger("click");
+
+    const confirmBtn = wrapper.findAll(".tp-foot__actions button")[1];
+    await confirmBtn.trigger("click");
+    expect(wrapper.emitted("change")?.[1]).toEqual(["08:00:00"]);
+    expect(wrapper.find('[role="dialog"]').exists()).toBe(false);
+  });
+
+  it("DateTimeInput supports segmented input and calendar + HH:MM popover", async () => {
+    const wrapper = mount(DateTimeInput, {
+      props: { modelValue: "2026-12-12 09:30:00", ariaLabel: "Next Run" },
+      global: { stubs: { Teleport: true } },
+    });
+
+    // 5 segments: YYYY, MM, DD, HH, MM (no seconds)
+    const segs = wrapper.findAll(".tp-seg");
+    expect(segs).toHaveLength(5);
+    expect(segs.map((s) => s.text())).toEqual(["2026", "12", "12", "09", "30"]);
+
+    await wrapper.find("button.tp-icon-btn").trigger("click");
+    expect(wrapper.find(".tp-cal").exists()).toBe(true);
+    expect(wrapper.find('[data-col="seconds"]').exists()).toBe(false);
+
+    const hourBtn = wrapper.findAll('[data-col="hours"] button')[14];
+    await hourBtn.trigger("click");
+
+    const confirmBtn = wrapper.findAll(".tp-foot__actions button")[1];
+    await confirmBtn.trigger("click");
+    expect(wrapper.emitted("change")?.[0]).toEqual(["2026-12-12 14:30:00"]);
+  });
+
+  it("TimeDeltaInput supports segmented input and day/hour/minute popover without seconds", async () => {
+    const wrapper = mount(TimeDeltaInput, {
+      props: { modelValue: "00 00:30:00", ariaLabel: "Interval" },
+      global: { stubs: { Teleport: true } },
+    });
+
+    // 3 segments: D, HH, MM (no seconds)
+    const segs = wrapper.findAll(".tp-seg");
+    expect(segs).toHaveLength(3);
+    expect(segs.map((s) => s.text())).toEqual(["0", "00", "30"]);
+
+    await wrapper.find("button.tp-icon-btn").trigger("click");
+    expect(wrapper.find('[data-col="seconds"]').exists()).toBe(false);
+    const preset1d = wrapper.findAll("button.tp-chip").find((b) => b.text() === "1d");
+    expect(preset1d).toBeTruthy();
+    await preset1d!.trigger("click");
+
+    const confirmBtn = wrapper.findAll(".tp-foot__actions button")[1];
+    await confirmBtn.trigger("click");
+    expect(wrapper.emitted("change")?.[0]).toEqual(["01 00:00:00"]);
   });
 });

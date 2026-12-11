@@ -43,53 +43,62 @@ const isHomeSelected = computed(() => props.current === "Home");
 </script>
 
 <template>
-  <div class="instance-switcher">
-    <UiSelect
-      :model-value="current"
-      :options="options"
-      :label="label"
-      :rich="true"
-      @update:model-value="emit('select', $event)"
-    >
-      <template #prefix>
-        <span class="instance-switcher__avatar" aria-hidden="true">
-          <Home v-if="isHomeSelected" :size="18" :stroke-width="1.8" />
-          <PlayCircle v-else :size="18" :stroke-width="1.8" />
-        </span>
-      </template>
-    </UiSelect>
+  <div class="instance-switcher" :aria-label="label">
+    <div class="instance-switcher__select">
+      <UiSelect
+        :model-value="current"
+        :options="options"
+        :compact="true"
+        @update:model-value="emit('select', $event)"
+      >
+        <template #prefix>
+          <span class="instance-switcher__avatar" aria-hidden="true">
+            <Home v-if="isHomeSelected" :size="15" :stroke-width="1.8" />
+            <PlayCircle v-else :size="15" :stroke-width="1.8" />
+          </span>
+        </template>
+      </UiSelect>
+    </div>
 
     <div class="instance-switcher__actions">
-      <UiButton variant="secondary" size="sm" @click="emit('add')">
+      <UiButton
+        variant="secondary"
+        size="icon"
+        :title="addLabel"
+        :aria-label="addLabel"
+        @click="emit('add')"
+      >
         <Plus :size="15" :stroke-width="1.8" aria-hidden="true" />
-        <span>{{ addLabel }}</span>
       </UiButton>
       <UiButton
         v-if="!isHomeSelected"
         variant="secondary"
-        size="sm"
+        size="icon"
+        :title="renameLabel"
+        :aria-label="renameLabel"
         @click="emit('rename', current)"
       >
         <Pencil :size="14" :stroke-width="1.8" aria-hidden="true" />
-        <span>{{ renameLabel }}</span>
       </UiButton>
       <UiButton
         v-if="!isHomeSelected"
         variant="secondary"
-        size="sm"
+        size="icon"
+        :title="exportLabel || 'Export'"
+        :aria-label="exportLabel || 'Export'"
         @click="emit('export', current)"
       >
         <Download :size="14" :stroke-width="1.8" aria-hidden="true" />
-        <span>{{ exportLabel || "Export" }}</span>
       </UiButton>
       <UiButton
         v-if="!isHomeSelected"
         variant="danger"
-        size="sm"
+        size="icon"
+        :title="deleteLabel"
+        :aria-label="deleteLabel"
         @click="emit('delete', current)"
       >
         <Trash2 :size="14" :stroke-width="1.8" aria-hidden="true" />
-        <span>{{ deleteLabel }}</span>
       </UiButton>
     </div>
   </div>
@@ -98,14 +107,22 @@ const isHomeSelected = computed(() => props.current === "Home");
 <style scoped>
 .instance-switcher {
   display: flex;
-  flex-direction: column;
-  gap: 10px;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: nowrap;
+}
+
+.instance-switcher__select {
+  width: 210px;
+  min-width: 160px;
+  flex: 1 1 180px;
 }
 
 .instance-switcher__avatar {
   display: grid;
-  width: 36px;
-  height: 36px;
+  width: 26px;
+  height: 26px;
   flex: 0 0 auto;
   place-items: center;
   border-radius: 50%;
@@ -115,7 +132,9 @@ const isHomeSelected = computed(() => props.current === "Home");
 
 .instance-switcher__actions {
   display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
 }
 </style>

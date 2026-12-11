@@ -1270,5 +1270,7 @@
   "Task Export Failed": "Failed to export task config",
   "Task Copy Success": "Task JSON copied to clipboard",
   "Task Copy Failed": "Failed to copy task JSON",
-  "income_stat": "Daily Income Stat"
+  "income_stat": "Daily Income Stat",
+  "Running Time": "Running Time",
+  "Config JSON": "Config JSON"
 }

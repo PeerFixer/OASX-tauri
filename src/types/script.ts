@@ -29,6 +29,7 @@ export interface SchedulePayload {
 export interface ScriptInstanceState {
   name: string;
   state: ScriptState;
+  startedAt?: number | null;
   runningTask: TaskItem | null;
   pendingTasks: TaskItem[];
   waitingTasks: TaskItem[];

@@ -40,6 +40,7 @@ export const useScriptStore = defineStore("script", () => {
       instances[name] = {
         name,
         state: "updating",
+        startedAt: null,
         runningTask: null,
         pendingTasks: [],
         waitingTasks: [],
@@ -73,7 +74,13 @@ export const useScriptStore = defineStore("script", () => {
     try {
       const data = JSON.parse(trimmed) as Record<string, unknown>;
       if ("state" in data) {
-        inst.state = parseScriptState(data.state);
+        const nextState = parseScriptState(data.state);
+        if (nextState === "running" && inst.state !== "running") {
+          inst.startedAt = Date.now();
+        } else if (nextState !== "running") {
+          inst.startedAt = null;
+        }
+        inst.state = nextState;
         return;
       }
       if ("schedule" in data && data.schedule && typeof data.schedule === "object") {

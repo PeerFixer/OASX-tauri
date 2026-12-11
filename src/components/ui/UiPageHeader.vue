@@ -24,79 +24,65 @@ defineProps<{
 
 <style scoped>
 .ui-page-head {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 340px;
-  align-items: start;
-  gap: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px 24px;
 }
 
 .ui-page-head__main {
   min-width: 0;
+  flex: 1 1 260px;
 }
 
 .ui-title-row {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 14px;
+  gap: 10px;
 }
 
 .ui-title {
   margin: 0;
   color: var(--text);
-  font-size: var(--text-title);
+  font-size: clamp(24px, 2.2vw, 30px);
   font-weight: 750;
-  line-height: 1.18;
+  line-height: 1.2;
   overflow-wrap: anywhere;
 }
 
 .ui-tag {
   display: inline-flex;
-  min-height: 36px;
+  min-height: 26px;
   align-items: center;
-  padding: 5px 13px;
+  padding: 2px 10px;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-btn);
   color: var(--text-secondary);
-  background: transparent;
-  font-size: 14px;
+  background: var(--surface);
+  font-size: 12.5px;
   font-weight: 500;
 }
 
 .ui-lede {
   max-width: 64ch;
-  margin: 14px 0 0;
+  margin: 4px 0 0;
   color: var(--text-secondary);
-  font-size: 15.5px;
-  line-height: 1.72;
+  font-size: 13.5px;
+  line-height: 1.5;
 }
 
 .ui-context {
   display: flex;
-  flex-direction: column;
-  gap: 10px;
+  align-items: center;
   min-width: 0;
+  flex: 0 0 auto;
 }
 
-@media (max-width: 1180px) {
+@media (max-width: 960px) {
   .ui-page-head {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 20px;
-  }
-
-  .ui-context {
-    width: min(100%, 560px);
-  }
-}
-
-@media (max-width: 680px) {
-  .ui-title {
-    font-size: 34px;
-  }
-
-  .ui-lede {
-    margin-top: 10px;
-    font-size: 14.5px;
+    align-items: flex-start;
   }
 
   .ui-context {

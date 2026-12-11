@@ -1270,5 +1270,7 @@
   "Task Export Failed": "任务配置导出失败",
   "Task Copy Success": "已复制任务 JSON 到剪贴板",
   "Task Copy Failed": "复制任务 JSON 失败",
-  "income_stat": "统计每日收益"
+  "income_stat": "统计每日收益",
+  "Running Time": "运行时间",
+  "Config JSON": "配置 JSON"
 }

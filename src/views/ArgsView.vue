@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
-import { ChevronDown, Upload, Download, Copy } from "lucide-vue-next";
+import { computed, onMounted, onUnmounted, ref } from "vue";
+import { ChevronDown, Upload, Download, Copy, MoreHorizontal } from "lucide-vue-next";
 import UiCard from "@/components/ui/UiCard.vue";
 import UiEmptyState from "@/components/ui/UiEmptyState.vue";
 import UiButton from "@/components/ui/UiButton.vue";
@@ -22,11 +22,37 @@ const collapsedGroups = ref<Record<string, boolean>>({});
 const singleColumn = computed(() => argsStore.groups.length <= 1);
 
 // Task JSON Transfer
+const jsonMenuOpen = ref(false);
+const jsonMenuRef = ref<HTMLElement | null>(null);
 const importModalOpen = ref(false);
 const importJsonText = ref("");
 const importFile = ref<File | null>(null);
 const importError = ref("");
 const transferBusy = ref(false);
+
+function handleJsonMenuOutside(event: MouseEvent): void {
+  if (!jsonMenuOpen.value) return;
+  const target = event.target as Node | null;
+  if (jsonMenuRef.value && target && !jsonMenuRef.value.contains(target)) {
+    jsonMenuOpen.value = false;
+  }
+}
+
+function handleJsonMenuKey(event: KeyboardEvent): void {
+  if (jsonMenuOpen.value && event.key === "Escape") {
+    jsonMenuOpen.value = false;
+  }
+}
+
+onMounted(() => {
+  document.addEventListener("mousedown", handleJsonMenuOutside);
+  document.addEventListener("keydown", handleJsonMenuKey);
+});
+
+onUnmounted(() => {
+  document.removeEventListener("mousedown", handleJsonMenuOutside);
+  document.removeEventListener("keydown", handleJsonMenuKey);
+});
 
 function stepLabel(idx: number): string {
   const num = idx + 1;
@@ -169,40 +195,56 @@ async function handleCopyTaskJson(): Promise<void> {
   />
 
   <div v-else class="args-view">
-    <!-- Task JSON Transfer Bar -->
+    <!-- Compact Task JSON Transfer Menu -->
     <div class="args-transfer-bar">
-      <UiButton
-        variant="secondary"
-        size="sm"
-        :disabled="transferBusy"
-        @click="openImportModal"
-      >
-        <Upload :size="14" :stroke-width="1.8" aria-hidden="true" />
-        <span>{{ t("Task Import JSON") }}</span>
-      </UiButton>
-      <UiButton
-        variant="secondary"
-        size="sm"
-        :disabled="transferBusy"
-        @click="handleExportTaskJson"
-      >
-        <Download :size="14" :stroke-width="1.8" aria-hidden="true" />
-        <span>{{ t("Task Export JSON") }}</span>
-      </UiButton>
-      <UiButton
-        variant="secondary"
-        size="sm"
-        :disabled="transferBusy"
-        @click="handleCopyTaskJson"
-      >
-        <Copy :size="14" :stroke-width="1.8" aria-hidden="true" />
-        <span>{{ t("Task Copy JSON") }}</span>
-      </UiButton>
+      <div ref="jsonMenuRef" class="args-json-menu">
+        <UiButton
+          variant="secondary"
+          size="sm"
+          :disabled="transferBusy"
+          :aria-expanded="jsonMenuOpen"
+          aria-haspopup="menu"
+          data-testid="task-json-menu-trigger"
+          @click="jsonMenuOpen = !jsonMenuOpen"
+        >
+          <MoreHorizontal :size="15" :stroke-width="1.8" aria-hidden="true" />
+          <span>{{ t("Config JSON") }}</span>
+        </UiButton>
+        <div v-if="jsonMenuOpen" class="args-json-popover" role="menu">
+          <button
+            type="button"
+            class="args-json-item"
+            role="menuitem"
+            @click="jsonMenuOpen = false; openImportModal()"
+          >
+            <Upload :size="14" :stroke-width="1.8" aria-hidden="true" />
+            <span>{{ t("Task Import JSON") }}</span>
+          </button>
+          <button
+            type="button"
+            class="args-json-item"
+            role="menuitem"
+            @click="jsonMenuOpen = false; handleExportTaskJson()"
+          >
+            <Download :size="14" :stroke-width="1.8" aria-hidden="true" />
+            <span>{{ t("Task Export JSON") }}</span>
+          </button>
+          <button
+            type="button"
+            class="args-json-item"
+            role="menuitem"
+            @click="jsonMenuOpen = false; handleCopyTaskJson()"
+          >
+            <Copy :size="14" :stroke-width="1.8" aria-hidden="true" />
+            <span>{{ t("Task Copy JSON") }}</span>
+          </button>
+        </div>
+      </div>
     </div>
 
     <div
-      class="ui-card-grid"
-      :class="{ 'ui-card-grid--single': singleColumn }"
+      class="args-card-grid"
+      :class="{ 'args-card-grid--single': singleColumn }"
     >
       <UiCard
         v-for="(group, idx) in argsStore.groups"
@@ -297,15 +339,67 @@ async function handleCopyTaskJson(): Promise<void> {
 .args-view {
   display: flex;
   flex-direction: column;
-  gap: var(--space-5);
+  gap: 14px;
+  container-type: inline-size;
 }
 
 .args-transfer-bar {
   display: flex;
   align-items: center;
   justify-content: flex-end;
+}
+
+.args-json-menu {
+  position: relative;
+}
+
+.args-json-popover {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 60;
+  min-width: 172px;
+  padding: 5px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: var(--shadow-popover);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.args-json-item {
+  display: flex;
+  align-items: center;
   gap: 8px;
-  flex-wrap: wrap;
+  width: 100%;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--transition-fast);
+}
+
+.args-json-item:hover {
+  background: var(--surface-control);
+}
+
+.args-card-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+}
+
+@container (min-width: 1080px) {
+  .args-card-grid:not(.args-card-grid--single) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 .arg-group-list {
