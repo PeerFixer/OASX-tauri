@@ -1,6 +1,7 @@
 import { defineStore } from "pinia";
 import { ref } from "vue";
 import { oasApi } from "@/services/oas-api";
+import { wsManager } from "@/services/ws-manager";
 import type { ArgumentGroup, ArgumentItem } from "@/types/args";
 
 export const useArgsStore = defineStore("args", () => {
@@ -58,7 +59,7 @@ export const useArgsStore = defineStore("args", () => {
     savingKey.value = key;
     item.value = newValue;
     try {
-      return await oasApi.putScriptArg(
+      const ok = await oasApi.putScriptArg(
         currentConfig.value,
         currentTask.value,
         groupName,
@@ -66,6 +67,10 @@ export const useArgsStore = defineStore("args", () => {
         submitType,
         newValue
       );
+      if (ok && groupName === "scheduler") {
+        wsManager.send(currentConfig.value, "get_schedule");
+      }
+      return ok;
     } finally {
       if (savingKey.value === key) {
         savingKey.value = null;

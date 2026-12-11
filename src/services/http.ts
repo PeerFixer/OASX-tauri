@@ -12,6 +12,8 @@ export interface RequestOptions {
   method?: "GET" | "POST" | "PUT" | "DELETE";
   query?: Record<string, string | number | boolean | undefined | null>;
   body?: unknown;
+  formData?: FormData;
+  responseType?: "json" | "text" | "blob";
   timeoutMs?: number;
   headers?: Record<string, string>;
 }
@@ -48,6 +50,43 @@ export function buildUrl(
   return root.includes("?") ? `${root}&${qs}` : `${root}?${qs}`;
 }
 
+function extractErrorDetail(parsed: unknown, fallback: string): string {
+  if (typeof parsed === "string" && parsed.trim()) {
+    return parsed.trim();
+  }
+  if (typeof parsed === "object" && parsed !== null) {
+    const obj = parsed as Record<string, unknown>;
+    const detail = obj.detail;
+    if (typeof detail === "string" && detail.trim()) {
+      return detail.trim();
+    }
+    if (typeof detail === "object" && detail !== null) {
+      const detailObj = detail as Record<string, unknown>;
+      const base =
+        typeof detailObj.message === "string" ? detailObj.message : fallback;
+      const fields = Array.isArray(detailObj.fields) ? detailObj.fields : [];
+      if (fields.length > 0) {
+        const summary = fields
+          .slice(0, 3)
+          .map((f) => {
+            if (typeof f === "object" && f !== null) {
+              const fo = f as Record<string, unknown>;
+              return [fo.field, fo.message].filter(Boolean).join(" ");
+            }
+            return String(f);
+          })
+          .join("; ");
+        return summary ? `${base}: ${summary}` : base;
+      }
+      return base;
+    }
+    if (typeof obj.message === "string" && obj.message.trim()) {
+      return obj.message.trim();
+    }
+  }
+  return fallback;
+}
+
 export async function httpRequest<T>(
   baseUrl: string,
   path: string,
@@ -59,9 +98,11 @@ export async function httpRequest<T>(
 
   const url = buildUrl(baseUrl, path, options.query);
   const headers: Record<string, string> = { ...(options.headers ?? {}) };
-  let body: string | undefined;
+  let body: BodyInit | undefined;
 
-  if (options.body !== undefined) {
+  if (options.formData) {
+    body = options.formData;
+  } else if (options.body !== undefined) {
     headers["Content-Type"] = "application/json";
     body = JSON.stringify(options.body);
   }
@@ -73,6 +114,41 @@ export async function httpRequest<T>(
       body,
       signal: controller.signal,
     });
+
+    if (options.responseType === "blob") {
+      if (!response.ok) {
+        let errorText = response.statusText || "Request failed";
+        try {
+          const text = await response.text();
+          if (text) {
+            try {
+              errorText = extractErrorDetail(JSON.parse(text), errorText);
+            } catch {
+              errorText = text;
+            }
+          }
+        } catch {
+          // ignore
+        }
+        return { ok: false, data: null, error: errorText, status: response.status };
+      }
+      const blob = await response.blob();
+      return { ok: true, data: blob as unknown as T, error: null, status: response.status };
+    }
+
+    if (options.responseType === "text") {
+      const text = await response.text();
+      if (!response.ok) {
+        let errorText = text || response.statusText || "Request failed";
+        try {
+          errorText = extractErrorDetail(JSON.parse(text), errorText);
+        } catch {
+          // keep text
+        }
+        return { ok: false, data: null, error: errorText, status: response.status };
+      }
+      return { ok: true, data: text as unknown as T, error: null, status: response.status };
+    }
 
     const contentType = response.headers.get("content-type") ?? "";
     let parsed: unknown = null;
@@ -90,12 +166,7 @@ export async function httpRequest<T>(
     }
 
     if (!response.ok) {
-      const detail =
-        typeof parsed === "object" && parsed !== null && "detail" in parsed
-          ? String((parsed as Record<string, unknown>).detail)
-          : typeof parsed === "string"
-            ? parsed
-            : response.statusText || "Request failed";
+      const detail = extractErrorDetail(parsed, response.statusText || "Request failed");
       return {
         ok: false,
         data: null,

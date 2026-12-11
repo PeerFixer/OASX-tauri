@@ -1,9 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createPinia, setActivePinia } from "pinia";
 import {
   WebSocketManager,
+  wsManager,
   WS_MAX_RECONNECT,
   WS_RECONNECT_INTERVAL_MS,
 } from "@/services/ws-manager";
+import { useScriptStore } from "@/stores/script";
 
 class MockWebSocket {
   static OPEN = 1;
@@ -96,5 +99,37 @@ describe("WebSocketManager", () => {
     // 1 initial + 10 retries = 11 sockets total
     expect(sockets).toHaveLength(WS_MAX_RECONNECT + 1);
     expect(manager.getStatus("oas1")).toBe("error");
+  });
+
+  it("does not duplicate log lines when scriptStore.connectScript is called multiple times", () => {
+    setActivePinia(createPinia());
+    const sockets: MockWebSocket[] = [];
+    const origConnect = globalThis.WebSocket;
+    (globalThis as unknown as { WebSocket: unknown }).WebSocket = class extends MockWebSocket {
+      constructor(url: string) {
+        super(url);
+        sockets.push(this);
+      }
+    };
+
+    try {
+      const scriptStore = useScriptStore();
+      // Simulate initAllScripts -> switchScript -> startScript
+      scriptStore.connectScript("oas1");
+      scriptStore.connectScript("oas1");
+      scriptStore.startScript("oas1");
+
+      expect(sockets).toHaveLength(1);
+      sockets[0].emitOpen();
+      sockets[0].emitMessage("INFO     | 23:44:02.946 | Click (1162, 584)");
+
+      vi.advanceTimersByTime(200);
+      const buf = scriptStore.getLogBuffer("oas1");
+      expect(buf.lines.value).toEqual(["INFO     | 23:44:02.946 | Click (1162, 584)"]);
+      scriptStore.resetAll();
+    } finally {
+      wsManager.closeAll();
+      (globalThis as unknown as { WebSocket: unknown }).WebSocket = origConnect;
+    }
   });
 });

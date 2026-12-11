@@ -19,3 +19,13 @@ src-tauri/gen/schemas
 .idea
 .DS_Store
 Thumbs.db
+
+# Local mirror configs & secrets
+.npmrc
+src-tauri/.cargo/config.toml
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.cert

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import { useVirtualizer } from "@tanstack/vue-virtual";
-import { ArrowDownToLine, Copy, Trash2 } from "lucide-vue-next";
+import { ArrowDownToLine, Copy, Trash2, WrapText, Search, X } from "lucide-vue-next";
 import UiCard from "@/components/ui/UiCard.vue";
 import UiButton from "@/components/ui/UiButton.vue";
 import type { LogBuffer } from "@/services/log-buffer";
@@ -13,9 +13,11 @@ const props = withDefaults(
     title: string;
     step?: string;
     minHeight?: string;
+    embedded?: boolean;
   }>(),
   {
     minHeight: "520px",
+    embedded: false,
   }
 );
 
@@ -24,7 +26,15 @@ const emit = defineEmits<{
 }>();
 
 const scrollRef = ref<HTMLElement | null>(null);
-const lines = computed(() => props.buffer.lines.value);
+const filterQuery = ref("");
+const wordWrap = ref(true);
+
+const rawLines = computed(() => props.buffer.lines.value);
+const lines = computed(() => {
+  const q = filterQuery.value.trim().toLowerCase();
+  if (!q) return rawLines.value;
+  return rawLines.value.filter((line) => line.toLowerCase().includes(q));
+});
 const autoScroll = computed(() => props.buffer.autoScroll.value);
 
 const virtualizer = useVirtualizer(
@@ -108,7 +118,9 @@ function toggleAutoScroll(): void {
 }
 
 async function copyAll(): Promise<void> {
-  const text = props.buffer.getAllText();
+  const text = filterQuery.value.trim()
+    ? lines.value.join("\n")
+    : props.buffer.getAllText();
   try {
     await navigator.clipboard.writeText(text);
     emit("copied");
@@ -171,10 +183,23 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <UiCard :step="step" :title="title" class="log-card">
-    <template #head-extra>
+  <component
+    :is="embedded ? 'div' : UiCard"
+    v-bind="embedded ? { class: 'log-embedded' } : { step, title, class: 'log-card' }"
+  >
+    <template v-if="!embedded" #head-extra>
       <div class="log-toolbar">
         <span class="log-count tabular-nums">{{ lines.length }}</span>
+        <UiButton
+          :variant="wordWrap ? 'primary' : 'secondary'"
+          size="icon"
+          :title="t('Word Wrap')"
+          :aria-label="t('Word Wrap')"
+          :aria-pressed="wordWrap"
+          @click="wordWrap = !wordWrap"
+        >
+          <WrapText :size="15" :stroke-width="1.8" aria-hidden="true" />
+        </UiButton>
         <UiButton
           :variant="autoScroll ? 'primary' : 'secondary'"
           size="sm"
@@ -207,9 +232,73 @@ onUnmounted(() => {
       </div>
     </template>
 
+    <div class="log-subbar">
+      <div class="log-search">
+        <Search :size="14" :stroke-width="1.8" class="log-search__icon" aria-hidden="true" />
+        <input
+          v-model="filterQuery"
+          class="log-search__input"
+          type="text"
+          :placeholder="t('Filter logs')"
+        />
+        <button
+          v-if="filterQuery"
+          type="button"
+          class="log-search__clear"
+          aria-label="Clear"
+          @click="filterQuery = ''"
+        >
+          <X :size="13" :stroke-width="2" />
+        </button>
+      </div>
+      <div v-if="embedded" class="log-toolbar">
+        <span class="log-count tabular-nums">{{ lines.length }}</span>
+        <UiButton
+          :variant="wordWrap ? 'primary' : 'secondary'"
+          size="icon"
+          :title="t('Word Wrap')"
+          :aria-label="t('Word Wrap')"
+          :aria-pressed="wordWrap"
+          @click="wordWrap = !wordWrap"
+        >
+          <WrapText :size="15" :stroke-width="1.8" aria-hidden="true" />
+        </UiButton>
+        <UiButton
+          :variant="autoScroll ? 'primary' : 'secondary'"
+          size="sm"
+          :title="t('Auto Scroll')"
+          :aria-pressed="autoScroll"
+          @click="toggleAutoScroll"
+        >
+          <ArrowDownToLine :size="15" :stroke-width="1.8" aria-hidden="true" />
+          <span>{{ t("Auto Scroll") }}</span>
+        </UiButton>
+        <UiButton
+          variant="secondary"
+          size="icon"
+          :title="t('Copy')"
+          :aria-label="t('Copy')"
+          @click="copyAll"
+        >
+          <Copy :size="16" :stroke-width="1.8" aria-hidden="true" />
+        </UiButton>
+        <UiButton
+          variant="secondary"
+          size="icon"
+          :title="t('Clear')"
+          :aria-label="t('Clear')"
+          @click="clearLogs"
+        >
+          <Trash2 :size="16" :stroke-width="1.8" aria-hidden="true" />
+        </UiButton>
+        <slot name="head-extra" />
+      </div>
+    </div>
+
     <div
       ref="scrollRef"
       class="log-viewport"
+      :class="{ 'log-viewport--wrap': wordWrap }"
       :style="{ minHeight }"
       role="log"
       aria-live="off"
@@ -217,6 +306,18 @@ onUnmounted(() => {
     >
       <div v-if="lines.length === 0" class="log-empty">
         {{ t("No logs yet") }}
+      </div>
+      <div v-else-if="wordWrap" class="log-wrap-list">
+        <div
+          v-for="(line, idx) in lines"
+          :key="idx"
+          class="log-line-wrap"
+        >
+          <template v-for="(seg, sIdx) in tokenizeLine(line)" :key="sIdx">
+            <span v-if="seg.cls" :class="seg.cls">{{ seg.text }}</span>
+            <template v-else>{{ seg.text }}</template>
+          </template>
+        </div>
       </div>
       <div
         v-else
@@ -238,13 +339,88 @@ onUnmounted(() => {
         </div>
       </div>
     </div>
-  </UiCard>
+  </component>
 </template>
 
 <style scoped>
-.log-card {
+.log-card,
+.log-embedded {
   display: flex;
   flex-direction: column;
+}
+
+.log-subbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.log-search {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: 1 1 180px;
+  max-width: 320px;
+}
+
+.log-search__icon {
+  position: absolute;
+  left: 10px;
+  color: var(--text-tertiary);
+  pointer-events: none;
+}
+
+.log-search__input {
+  width: 100%;
+  height: 32px;
+  padding: 0 26px 0 30px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-btn);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 13px;
+}
+
+.log-search__input::placeholder {
+  color: var(--text-tertiary);
+}
+
+.log-search__clear {
+  position: absolute;
+  right: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-tertiary);
+  cursor: pointer;
+}
+
+.log-search__clear:hover {
+  color: var(--text);
+  background: var(--surface-control);
+}
+
+.log-wrap-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.log-line-wrap {
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-variant-numeric: tabular-nums;
+}
+
+.log-viewport--wrap {
+  overflow-x: hidden;
 }
 
 .log-toolbar {

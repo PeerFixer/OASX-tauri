@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref, watch } from "vue";
+import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import {
   ChevronDown,
   Home,
@@ -19,6 +19,9 @@ import {
   Plus,
   Pencil,
   Trash2,
+  Download,
+  Search,
+  X,
 } from "lucide-vue-next";
 
 export interface NavGroupItem {
@@ -43,7 +46,10 @@ const props = defineProps<{
   menuHeading?: string;
   addInstanceLabel?: string;
   renameLabel?: string;
+  exportLabel?: string;
   deleteLabel?: string;
+  searchInstancesPlaceholder?: string;
+  filterLabels?: { all: string; running: string; stopped: string; abnormal: string };
   groups: NavGroupItem[];
   activeKey: string;
   serverLabel: string;
@@ -56,10 +62,37 @@ const emit = defineEmits<{
   selectInstance: [name: string];
   addInstance: [];
   renameInstance: [name: string];
+  exportInstance: [name: string];
   deleteInstance: [name: string];
   openServer: [];
   openSettings: [];
 }>();
+
+// Instance search & state filter
+const instanceQuery = ref("");
+const instanceFilter = ref<"all" | "running" | "stopped" | "abnormal">("all");
+
+const scriptInstanceCount = computed(
+  () => (props.instances ?? []).filter((i) => !i.isHome).length
+);
+
+const filteredInstances = computed(() => {
+  const list = props.instances ?? [];
+  const q = instanceQuery.value.trim().toLowerCase();
+  const filter = instanceFilter.value;
+  return list.filter((inst) => {
+    if (inst.isHome) return true;
+    if (filter === "running" && inst.state !== "running") return false;
+    if (filter === "stopped" && inst.state !== "inactive") return false;
+    if (filter === "abnormal" && inst.state !== "warning" && inst.state !== "updating") {
+      return false;
+    }
+    if (q && !inst.label.toLowerCase().includes(q) && !inst.name.toLowerCase().includes(q)) {
+      return false;
+    }
+    return true;
+  });
+});
 
 // Track explicitly expanded groups so multi-group script menus stay tidy and readable
 const expanded = ref<Record<string, boolean>>({});
@@ -119,6 +152,13 @@ function handleContextRename(): void {
   const target = contextMenu.value.name;
   closeContextMenu();
   emit("renameInstance", target);
+}
+
+function handleContextExport(): void {
+  if (!contextMenu.value) return;
+  const target = contextMenu.value.name;
+  closeContextMenu();
+  emit("exportInstance", target);
 }
 
 function handleContextDelete(): void {
@@ -198,9 +238,42 @@ onUnmounted(() => {
           </button>
         </div>
 
+        <div v-if="scriptInstanceCount >= 2" class="ui-instance-filter">
+          <div class="ui-instance-search">
+            <Search :size="13" :stroke-width="1.8" class="ui-instance-search__icon" aria-hidden="true" />
+            <input
+              v-model="instanceQuery"
+              class="ui-instance-search__input"
+              type="text"
+              :placeholder="searchInstancesPlaceholder || '搜索实例...'"
+            />
+            <button
+              v-if="instanceQuery"
+              type="button"
+              class="ui-instance-search__clear"
+              aria-label="Clear"
+              @click="instanceQuery = ''"
+            >
+              <X :size="12" :stroke-width="2" />
+            </button>
+          </div>
+          <div class="ui-instance-chips">
+            <button
+              v-for="f in (['all', 'running', 'stopped', 'abnormal'] as const)"
+              :key="f"
+              type="button"
+              class="ui-instance-chip"
+              :class="{ 'ui-instance-chip--active': instanceFilter === f }"
+              @click="instanceFilter = f"
+            >
+              {{ filterLabels?.[f] ?? f }}
+            </button>
+          </div>
+        </div>
+
         <div class="ui-instance-list">
           <button
-            v-for="inst in instances"
+            v-for="inst in filteredInstances"
             :key="inst.name"
             class="ui-nav__item ui-nav__item--instance"
             :class="{ 'ui-nav__item--active': activeInstance === inst.name }"
@@ -333,6 +406,15 @@ onUnmounted(() => {
           <span>{{ renameLabel || "重命名" }}</span>
         </button>
         <button
+          class="ui-context-menu__item"
+          type="button"
+          role="menuitem"
+          @click="handleContextExport"
+        >
+          <Download :size="14" :stroke-width="1.8" aria-hidden="true" />
+          <span>{{ exportLabel || "导出配置" }}</span>
+        </button>
+        <button
           class="ui-context-menu__item ui-context-menu__item--danger"
           type="button"
           role="menuitem"
@@ -445,6 +527,93 @@ onUnmounted(() => {
   background: var(--surface-soft);
   color: var(--info);
   border-color: var(--border-hover);
+}
+
+.ui-instance-filter {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.ui-instance-search {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.ui-instance-search__icon {
+  position: absolute;
+  left: 9px;
+  color: var(--text-tertiary);
+  pointer-events: none;
+}
+
+.ui-instance-search__input {
+  width: 100%;
+  height: 30px;
+  padding: 0 24px 0 28px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 12.5px;
+}
+
+.ui-instance-search__input::placeholder {
+  color: var(--text-tertiary);
+}
+
+.ui-instance-search__clear {
+  position: absolute;
+  right: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-tertiary);
+  cursor: pointer;
+}
+
+.ui-instance-search__clear:hover {
+  color: var(--text);
+  background: var(--surface-control);
+}
+
+.ui-instance-chips {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.ui-instance-chip {
+  padding: 2px 7px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    background var(--transition-fast),
+    border-color var(--transition-fast),
+    color var(--transition-fast);
+}
+
+.ui-instance-chip:hover {
+  background: var(--surface-soft);
+}
+
+.ui-instance-chip--active {
+  border-color: var(--info);
+  background: var(--info-soft);
+  color: var(--info);
+  font-weight: 600;
 }
 
 .ui-instance-list {

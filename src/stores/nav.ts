@@ -139,6 +139,29 @@ export const useNavStore = defineStore("nav", () => {
     return true;
   }
 
+  async function importConfig(
+    newName: string,
+    file: File
+  ): Promise<{ ok: boolean; error: string | null; name?: string }> {
+    const trimmed = newName.trim();
+    if (!trimmed) {
+      return { ok: false, error: t("Name cannot be empty") };
+    }
+    const res = await oasApi.importConfig(trimmed, file);
+    if (!res.ok || !res.data) {
+      return { ok: false, error: res.error ?? t("Config Import Failed") };
+    }
+    const updated = await oasApi.getConfigList();
+    navNameList.value = updated.length > 0 ? updated : ["Home"];
+    const targetName = res.data.name || trimmed;
+    const scriptStore = useScriptStore();
+    scriptStore.connectScript(targetName);
+    if (navNameList.value.includes(targetName)) {
+      switchScript(targetName);
+    }
+    return { ok: true, error: null, name: targetName };
+  }
+
   function validateRename(oldName: string, newName: string): string | null {
     const trimmed = newName.trim();
     if (!trimmed) return t("Name cannot be empty");
@@ -245,6 +268,7 @@ export const useNavStore = defineStore("nav", () => {
     switchContent,
     openSettings,
     addConfig,
+    importConfig,
     validateRename,
     renameConfig,
     deleteConfig,

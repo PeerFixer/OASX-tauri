@@ -2,7 +2,7 @@
 import { computed, ref } from "vue";
 import MarkdownIt from "markdown-it";
 import DOMPurify from "dompurify";
-import { ExternalLink } from "lucide-vue-next";
+import { ExternalLink, Upload } from "lucide-vue-next";
 import AppShell from "@/components/shell/AppShell.vue";
 import SidebarNav, {
   type NavGroupItem,
@@ -17,6 +17,7 @@ import UiModal from "@/components/ui/UiModal.vue";
 import UiControl from "@/components/ui/UiControl.vue";
 import UiSelect, { type UiSelectOption } from "@/components/ui/UiSelect.vue";
 import UiButton from "@/components/ui/UiButton.vue";
+import UiSegmentedControl from "@/components/ui/UiSegmentedControl.vue";
 import HomeView from "@/views/HomeView.vue";
 import UpdaterView from "@/views/UpdaterView.vue";
 import ToolView from "@/views/ToolView.vue";
@@ -24,6 +25,7 @@ import SettingsView from "@/views/SettingsView.vue";
 import OverviewView from "@/views/OverviewView.vue";
 import ArgsView from "@/views/ArgsView.vue";
 import { APP_VERSION, OASX_RELEASE_PAGE_URL } from "@/constants/endpoints";
+import { downloadTextFile } from "@/services/download";
 import { oasApi } from "@/services/oas-api";
 import { openExternalUrl } from "@/services/tauri-bridge";
 import { useAppStore } from "@/stores/app";
@@ -127,21 +129,39 @@ const pageDescription = computed(() => {
   }
 });
 
-// Add Config modal
+// Add / Import Config modal
 const addModalOpen = ref(false);
+const addMode = ref<"template" | "import">("template");
 const addName = ref("");
 const addTemplate = ref("template");
+const importFile = ref<File | null>(null);
+const importError = ref("");
 const templateOptions = ref<UiSelectOption[]>([
   { value: "template", label: "template" },
 ]);
 const addLoading = ref(false);
+
+const addModeOptions = computed(() => [
+  { value: "template", label: t("Create From Template") },
+  { value: "import", label: t("Import Config JSON") },
+]);
+
+const sidebarFilterLabels = computed(() => ({
+  all: t("Filter All"),
+  running: t("Filter Running"),
+  stopped: t("Filter Stopped"),
+  abnormal: t("Filter Abnormal"),
+}));
 
 async function openAddModal(): Promise<void> {
   const [suggested, allTemplates] = await Promise.all([
     oasApi.getNewConfigName(),
     oasApi.getConfigAll(),
   ]);
+  addMode.value = "template";
   addName.value = suggested || "oas";
+  importFile.value = null;
+  importError.value = "";
   templateOptions.value = allTemplates.map((name) => ({
     value: name,
     label: name,
@@ -152,13 +172,39 @@ async function openAddModal(): Promise<void> {
   addModalOpen.value = true;
 }
 
+function handleImportFileChange(event: Event): void {
+  const input = event.target as HTMLInputElement;
+  importFile.value = input.files?.[0] ?? null;
+  importError.value = "";
+}
+
 async function confirmAddConfig(): Promise<void> {
   if (!addName.value.trim()) {
     appStore.pushToast(t("Tip"), t("Name cannot be empty"), "error");
     return;
   }
   addLoading.value = true;
+  importError.value = "";
   try {
+    if (addMode.value === "import") {
+      if (!importFile.value) {
+        importError.value = t("Select JSON File");
+        return;
+      }
+      const res = await navStore.importConfig(addName.value, importFile.value);
+      if (res.ok) {
+        addModalOpen.value = false;
+        appStore.pushToast(
+          t("Config Import Success"),
+          res.name ?? addName.value.trim(),
+          "success"
+        );
+      } else {
+        importError.value = res.error ?? t("Config Import Failed");
+      }
+      return;
+    }
+
     const ok = await navStore.addConfig(addName.value, addTemplate.value);
     if (ok) {
       addModalOpen.value = false;
@@ -167,6 +213,20 @@ async function confirmAddConfig(): Promise<void> {
   } finally {
     addLoading.value = false;
   }
+}
+
+async function handleExportConfig(name: string): Promise<void> {
+  const res = await oasApi.exportConfig(name);
+  if (!res.ok || !res.data) {
+    appStore.pushToast(
+      t("Config Export Failed"),
+      res.error ?? "",
+      "error"
+    );
+    return;
+  }
+  downloadTextFile(res.data.fileName, res.data.content);
+  appStore.pushToast(t("Config Export Success"), res.data.fileName, "success");
 }
 
 // Rename Config modal
@@ -257,7 +317,10 @@ function openReleaseDownload(): void {
         :menu-heading="`${t('Function Menu')} · ${navStore.selectedScript === 'Home' ? t('Home') : navStore.selectedScript}`"
         :add-instance-label="t('Add Config')"
         :rename-label="t('Rename')"
+        :export-label="t('Export Config')"
         :delete-label="t('Delete')"
+        :search-instances-placeholder="t('Search instances')"
+        :filter-labels="sidebarFilterLabels"
         :groups="navGroups"
         :active-key="navStore.settingsActive ? '' : navStore.selectedMenu"
         :server-label="t('Local Deploy')"
@@ -271,6 +334,7 @@ function openReleaseDownload(): void {
         "
         @add-instance="openAddModal"
         @rename-instance="openRenameModal"
+        @export-instance="handleExportConfig"
         @delete-instance="openDeleteModal"
         @select="
           (key) => {
@@ -318,10 +382,12 @@ function openReleaseDownload(): void {
           :current="navStore.selectedScript"
           :add-label="t('Add Config')"
           :rename-label="t('Rename')"
+          :export-label="t('Export Config')"
           :delete-label="t('Delete')"
           @select="navStore.switchScript($event)"
           @add="openAddModal"
           @rename="openRenameModal"
+          @export="handleExportConfig"
           @delete="openDeleteModal"
         />
       </template>
@@ -334,23 +400,45 @@ function openReleaseDownload(): void {
     <OverviewView v-else-if="navStore.activePanel === 'Overview'" />
     <ArgsView v-else />
 
-    <!-- Add Config Modal -->
+    <!-- Add / Import Config Modal -->
     <UiModal
       :open="addModalOpen"
       :title="t('Add new config')"
       @close="addModalOpen = false"
     >
       <div class="ui-stack">
+        <UiSegmentedControl
+          :model-value="addMode"
+          :options="addModeOptions"
+          :ariaLabel="t('Add new config')"
+          @update:model-value="addMode = $event as 'template' | 'import'"
+        />
         <UiControl
           v-model="addName"
           :label="t('New name')"
           @enter="confirmAddConfig"
         />
         <UiSelect
+          v-if="addMode === 'template'"
           v-model="addTemplate"
           :label="t('Copy from existing config')"
           :options="templateOptions"
         />
+        <div v-else class="config-file-picker">
+          <label class="config-file-picker__drop">
+            <Upload :size="18" :stroke-width="1.8" aria-hidden="true" />
+            <span>{{ importFile ? importFile.name : t("Select JSON File") }}</span>
+            <input
+              type="file"
+              accept=".json,application/json"
+              class="sr-only"
+              @change="handleImportFileChange"
+            />
+          </label>
+          <p v-if="importError" class="config-file-picker__error">
+            {{ importError }}
+          </p>
+        </div>
       </div>
       <template #footer>
         <UiButton variant="secondary" @click="addModalOpen = false">
@@ -438,3 +526,39 @@ function openReleaseDownload(): void {
     </UiModal>
   </AppShell>
 </template>
+
+<style scoped>
+.config-file-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.config-file-picker__drop {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 18px 14px;
+  border: 1.5px dashed var(--border-strong);
+  border-radius: var(--radius-control);
+  background: var(--surface-soft);
+  color: var(--text-secondary);
+  font-size: 13.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color var(--transition-fast), background var(--transition-fast);
+}
+
+.config-file-picker__drop:hover {
+  border-color: var(--info);
+  background: var(--info-soft);
+  color: var(--info);
+}
+
+.config-file-picker__error {
+  margin: 0;
+  color: var(--danger);
+  font-size: 12.5px;
+}
+</style>

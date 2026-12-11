@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import { Plus, Pencil, Trash2, Home, PlayCircle } from "lucide-vue-next";
+import { Plus, Pencil, Trash2, Home, PlayCircle, Download } from "lucide-vue-next";
 import UiSelect, { type UiSelectOption } from "@/components/ui/UiSelect.vue";
 import UiButton from "@/components/ui/UiButton.vue";
 
@@ -18,6 +18,7 @@ const props = defineProps<{
   current: string;
   addLabel: string;
   renameLabel: string;
+  exportLabel?: string;
   deleteLabel: string;
 }>();
 
@@ -25,6 +26,7 @@ const emit = defineEmits<{
   select: [name: string];
   add: [];
   rename: [name: string];
+  export: [name: string];
   delete: [name: string];
 }>();
 
@@ -70,6 +72,15 @@ const isHomeSelected = computed(() => props.current === "Home");
       >
         <Pencil :size="14" :stroke-width="1.8" aria-hidden="true" />
         <span>{{ renameLabel }}</span>
+      </UiButton>
+      <UiButton
+        v-if="!isHomeSelected"
+        variant="secondary"
+        size="sm"
+        @click="emit('export', current)"
+      >
+        <Download :size="14" :stroke-width="1.8" aria-hidden="true" />
+        <span>{{ exportLabel || "Export" }}</span>
       </UiButton>
       <UiButton
         v-if="!isHomeSelected"
