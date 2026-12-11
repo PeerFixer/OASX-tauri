@@ -5,7 +5,7 @@ import {
   GITHUB_RELEASE_API_URL,
   STORAGE_KEYS,
 } from "@/constants/endpoints";
-import { FALLBACK_README_MD } from "@/constants/fallback-readme";
+import FALLBACK_README_MD from "../../README.md?raw";
 import type {
   AdditionalTranslatePayload,
   DiagnosticExportResult,
