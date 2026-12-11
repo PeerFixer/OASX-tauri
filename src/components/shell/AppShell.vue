@@ -5,6 +5,7 @@ import WindowTitlebar from "./WindowTitlebar.vue";
 
 defineProps<{
   brandTitle?: string;
+  breadcrumb?: string;
 }>();
 
 const mobileDrawerOpen = ref(false);
@@ -16,7 +17,7 @@ function closeDrawer(): void {
 
 <template>
   <div class="workbench-root">
-    <WindowTitlebar :with-rail="true" />
+    <WindowTitlebar :with-rail="true" :breadcrumb="breadcrumb" />
     <div class="ui-shell">
       <aside class="ui-rail" aria-label="Primary navigation">
         <slot name="rail" :close-drawer="closeDrawer" />
@@ -71,7 +72,7 @@ function closeDrawer(): void {
   height: 100%;
   display: flex;
   flex-direction: column;
-  padding: 10px 16px 18px;
+  padding: 10px 14px 16px;
   border-right: 1px solid var(--rail-border);
   background: var(--rail);
   overflow: hidden;
@@ -106,21 +107,14 @@ function closeDrawer(): void {
   margin-bottom: -4px;
 }
 
-@media (max-width: 920px) {
-  .ui-shell {
-    grid-template-columns: var(--rail-width-compact) minmax(0, 1fr);
-  }
-
-  .ui-rail {
-    padding-inline: 12px;
-  }
-
+@media (max-width: 1040px) {
   .ui-workspace {
     padding-inline: 22px;
   }
 }
 
-@media (max-width: 680px) {
+/* Keep full titled sidebar down to 760px; below 760px switch to full-text slide-out drawer */
+@media (max-width: 759px) {
   .ui-shell {
     display: flex;
     flex-direction: column;
@@ -169,7 +163,7 @@ function closeDrawer(): void {
   .ui-drawer {
     width: min(280px, 84vw);
     height: 100%;
-    padding: 18px 16px;
+    padding: 16px 14px;
     background: var(--rail);
     border-right: 1px solid var(--rail-border);
     box-shadow: var(--shadow-popover);

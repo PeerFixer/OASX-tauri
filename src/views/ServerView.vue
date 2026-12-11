@@ -31,6 +31,23 @@ const editorHostRef = ref<HTMLElement | null>(null);
 let editorView: EditorView | null = null;
 const editorDraft = ref("");
 const dirty = ref(false);
+const pathDraft = ref("");
+
+watch(
+  () => serverStore.rootPath,
+  (val) => {
+    pathDraft.value = val;
+  },
+  { immediate: true }
+);
+
+async function applyManualPath(): Promise<void> {
+  if (pathDraft.value.trim() !== serverStore.rootPath) {
+    await serverStore.setRootPath(pathDraft.value.trim());
+  } else {
+    await serverStore.refreshValidationAndYaml();
+  }
+}
 
 function mountEditor(initialDoc: string): void {
   if (!editorHostRef.value) return;
@@ -136,7 +153,7 @@ onUnmounted(() => {
 
 <template>
   <div class="workbench-root">
-    <WindowTitlebar :with-rail="false" />
+    <WindowTitlebar :with-rail="false" breadcrumb="OASX / Server" />
     <main class="server-workspace">
       <div class="server-content">
         <div class="server-topbar">
@@ -172,7 +189,7 @@ onUnmounted(() => {
               </template>
 
               <div class="server-path-row">
-                <div class="server-path-display" :title="serverStore.rootPath">
+                <div class="server-path-display">
                   <CheckCircle2
                     v-if="serverStore.validation.valid"
                     class="server-path-icon server-path-icon--ok"
@@ -185,9 +202,15 @@ onUnmounted(() => {
                     :size="18"
                     :stroke-width="1.8"
                   />
-                  <span class="server-path-text">
-                    {{ serverStore.rootPath || t("Select root path server") }}
-                  </span>
+                  <input
+                    v-model="pathDraft"
+                    class="server-path-input"
+                    type="text"
+                    :placeholder="t('Select root path server')"
+                    :aria-label="t('Service root path')"
+                    @keydown.enter="applyManualPath"
+                    @blur="applyManualPath"
+                  />
                 </div>
                 <UiButton variant="secondary" @click="handlePickFolder">
                   <FolderOpen :size="17" :stroke-width="1.8" aria-hidden="true" />
@@ -338,12 +361,19 @@ onUnmounted(() => {
   color: var(--danger);
 }
 
-.server-path-text {
+.server-path-input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--text);
   font-family: var(--font-mono);
   font-size: 13px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+}
+
+.server-path-input:focus-visible {
+  box-shadow: none;
 }
 
 .server-error-box {

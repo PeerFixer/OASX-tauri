@@ -4,6 +4,7 @@ import { Minus, Square, Copy, X } from "lucide-vue-next";
 
 defineProps<{
   withRail?: boolean;
+  breadcrumb?: string;
 }>();
 
 const platform = ref<"macos" | "windows" | "other">("other");
@@ -24,7 +25,7 @@ async function detectPlatform(): Promise<void> {
         return;
       }
     } catch {
-      // Fallback to navigator detection below
+      // Fallback below
     }
   }
   const ua = navigator.userAgent.toLowerCase();
@@ -74,7 +75,7 @@ onMounted(async () => {
         void syncMaximized();
       });
     } catch {
-      // Ignore listener failure outside Tauri
+      // Ignore
     }
   }
 });
@@ -95,8 +96,23 @@ onUnmounted(() => {
       class="window-titlebar__rail-slot"
       data-tauri-drag-region
     />
-    <div class="window-titlebar__main-slot" data-tauri-drag-region>
-      <div class="window-titlebar__drag" data-tauri-drag-region />
+    <div
+      class="window-titlebar__main-slot"
+      :class="{
+        'window-titlebar__main-slot--mac-pad':
+          !withRail && platform === 'macos',
+      }"
+      data-tauri-drag-region
+    >
+      <div class="window-titlebar__drag" data-tauri-drag-region>
+        <span
+          v-if="breadcrumb"
+          class="window-titlebar__crumb"
+          data-tauri-drag-region
+        >
+          {{ breadcrumb }}
+        </span>
+      </div>
       <div
         v-if="platform === 'windows'"
         class="window-titlebar__win-controls"
@@ -134,3 +150,19 @@ onUnmounted(() => {
     </div>
   </header>
 </template>
+
+<style scoped>
+.window-titlebar__main-slot--mac-pad {
+  padding-left: 84px;
+}
+
+.window-titlebar__crumb {
+  color: var(--text-secondary);
+  font-size: 12.5px;
+  font-weight: 500;
+  padding-left: 10px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+</style>

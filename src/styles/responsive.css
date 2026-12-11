@@ -1,4 +1,4 @@
-/* 响应式断点规范：>1180 / 920–1180 / 680–920 / <680 + prefers-reduced-motion */
+/* 响应式断点规范：>1180 / 760–1180 / <760 + prefers-reduced-motion */
 
 @media (max-width: 1180px) {
   .ui-card-grid {
@@ -6,13 +6,7 @@
   }
 }
 
-@media (max-width: 920px) {
-  .window-titlebar--with-rail {
-    grid-template-columns: var(--rail-width-compact) minmax(0, 1fr);
-  }
-}
-
-@media (max-width: 680px) {
+@media (max-width: 759px) {
   .window-titlebar--with-rail {
     grid-template-columns: minmax(0, 1fr);
   }

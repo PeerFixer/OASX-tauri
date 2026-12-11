@@ -4,7 +4,6 @@ import { useVirtualizer } from "@tanstack/vue-virtual";
 import { ArrowDownToLine, Copy, Trash2 } from "lucide-vue-next";
 import UiCard from "@/components/ui/UiCard.vue";
 import UiButton from "@/components/ui/UiButton.vue";
-import UiEmptyState from "@/components/ui/UiEmptyState.vue";
 import type { LogBuffer } from "@/services/log-buffer";
 import { t } from "@/i18n";
 
@@ -216,11 +215,9 @@ onUnmounted(() => {
       aria-live="off"
       @scroll="handleScroll"
     >
-      <UiEmptyState
-        v-if="lines.length === 0"
-        mode="empty"
-        :title="t('No logs yet')"
-      />
+      <div v-if="lines.length === 0" class="log-empty">
+        {{ t("No logs yet") }}
+      </div>
       <div
         v-else
         class="log-virtual-inner"
@@ -284,6 +281,16 @@ onUnmounted(() => {
 .log-virtual-inner {
   position: relative;
   width: 100%;
+}
+
+.log-empty {
+  height: 100%;
+  min-height: 200px;
+  display: grid;
+  place-items: center;
+  color: var(--text-tertiary);
+  font-family: var(--font-ui);
+  font-size: 14px;
 }
 
 .log-line {

@@ -142,7 +142,7 @@ export const useNavStore = defineStore("nav", () => {
   function validateRename(oldName: string, newName: string): string | null {
     const trimmed = newName.trim();
     if (!trimmed) return t("Name cannot be empty");
-    if (trimmed === "Home" || trimmed === "home") return t("Name is invalid");
+    if (trimmed === "Home" || trimmed === "home") return t("Name cannot be Home");
     if (trimmed === oldName || navNameList.value.includes(trimmed)) {
       return t("Name already exists");
     }

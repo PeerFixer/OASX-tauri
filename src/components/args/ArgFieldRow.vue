@@ -21,6 +21,7 @@ const emit = defineEmits<{
 
 const textDraft = ref(String(props.item.value ?? ""));
 const justSaved = ref(false);
+let pendingSubmit: { submitType: string; value: string } | null = null;
 let debounceTimer: ReturnType<typeof setTimeout> | null = null;
 let savedBadgeTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -59,6 +60,18 @@ function submitImmediate(
   markSaved();
 }
 
+function flushPendingSubmit(): void {
+  if (!pendingSubmit) return;
+  if (debounceTimer) {
+    clearTimeout(debounceTimer);
+    debounceTimer = null;
+  }
+  const { submitType, value } = pendingSubmit;
+  pendingSubmit = null;
+  emit("submit", submitType, value);
+  markSaved();
+}
+
 function scheduleDebouncedSubmit(submitType: string, raw: string): void {
   let cleaned = raw;
   if (submitType === "number") {
@@ -67,11 +80,11 @@ function scheduleDebouncedSubmit(submitType: string, raw: string): void {
     cleaned = raw.replace(/[^0-9-]/g, "");
   }
   textDraft.value = cleaned;
+  pendingSubmit = { submitType, value: cleaned };
 
   if (debounceTimer) clearTimeout(debounceTimer);
   debounceTimer = setTimeout(() => {
-    emit("submit", submitType, cleaned);
-    markSaved();
+    flushPendingSubmit();
   }, 1000);
 }
 
@@ -102,8 +115,8 @@ onUnmounted(() => {
         v-if="item.type === 'boolean'"
         :model-value="Boolean(item.value)"
         :aria-label="translatedTitle"
-        :on-label="t('Running') === '运行中' ? '开启' : 'ON'"
-        :off-label="t('Running') === '运行中' ? '关闭' : 'OFF'"
+        :on-label="t('Enabled')"
+        :off-label="t('Disabled')"
         @update:model-value="submitImmediate('boolean', $event)"
       />
 
@@ -112,6 +125,8 @@ onUnmounted(() => {
         :model-value="textDraft"
         compact
         @update:model-value="scheduleDebouncedSubmit('string', $event)"
+        @blur="flushPendingSubmit"
+        @enter="flushPendingSubmit"
       />
 
       <UiControl
@@ -120,6 +135,7 @@ onUnmounted(() => {
         type="textarea"
         :rows="3"
         @update:model-value="scheduleDebouncedSubmit('string', $event)"
+        @blur="flushPendingSubmit"
       />
 
       <UiControl
@@ -128,6 +144,8 @@ onUnmounted(() => {
         compact
         input-mode="decimal"
         @update:model-value="scheduleDebouncedSubmit('number', $event)"
+        @blur="flushPendingSubmit"
+        @enter="flushPendingSubmit"
       />
 
       <UiControl
@@ -136,6 +154,8 @@ onUnmounted(() => {
         compact
         input-mode="numeric"
         @update:model-value="scheduleDebouncedSubmit('integer', $event)"
+        @blur="flushPendingSubmit"
+        @enter="flushPendingSubmit"
       />
 
       <UiSelect

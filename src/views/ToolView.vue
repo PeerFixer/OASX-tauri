@@ -122,7 +122,7 @@ async function openExportDir(): Promise<void> {
           <p class="export-result__path">{{ exportedPath }}</p>
           <UiButton variant="quiet" size="sm" @click="openExportDir">
             <FolderOpen :size="15" :stroke-width="1.8" aria-hidden="true" />
-            <span>打开所在目录</span>
+            <span>{{ t("Open Folder") }}</span>
           </UiButton>
         </div>
 

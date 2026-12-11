@@ -1,15 +1,24 @@
 <script setup lang="ts">
-import { ref, watch } from "vue";
+import { onMounted, onUnmounted, ref, watch } from "vue";
 import {
   ChevronDown,
   Home,
   RefreshCw,
   Wrench,
   Activity,
+  Terminal,
+  Flame,
+  CalendarCheck,
+  Swords,
+  Users,
+  Trophy,
+  Sparkles,
   FolderCog,
-  SlidersHorizontal,
   Server,
   Settings,
+  Plus,
+  Pencil,
+  Trash2,
 } from "lucide-vue-next";
 
 export interface NavGroupItem {
@@ -18,9 +27,23 @@ export interface NavGroupItem {
   children: Array<{ key: string; label: string }>;
 }
 
+export interface SidebarInstanceItem {
+  name: string;
+  label: string;
+  isHome?: boolean;
+  state?: "inactive" | "running" | "warning" | "updating";
+}
+
 const props = defineProps<{
   brandTitle?: string;
   brandCaption?: string;
+  instances?: SidebarInstanceItem[];
+  activeInstance?: string;
+  instancesHeading?: string;
+  menuHeading?: string;
+  addInstanceLabel?: string;
+  renameLabel?: string;
+  deleteLabel?: string;
   groups: NavGroupItem[];
   activeKey: string;
   serverLabel: string;
@@ -30,30 +53,79 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   select: [key: string];
+  selectInstance: [name: string];
+  addInstance: [];
+  renameInstance: [name: string];
+  deleteInstance: [name: string];
   openServer: [];
   openSettings: [];
 }>();
 
-const collapsed = ref<Record<string, boolean>>({});
+// Track explicitly expanded groups so multi-group script menus stay tidy and readable
+const expanded = ref<Record<string, boolean>>({});
+const contextMenu = ref<{ x: number; y: number; name: string } | null>(null);
 
 watch(
-  () => props.activeKey,
-  (key) => {
-    for (const group of props.groups) {
-      if (group.children.some((c) => c.key === key)) {
-        collapsed.value[group.key] = false;
+  [() => props.groups, () => props.activeKey],
+  ([groups, activeKey]) => {
+    const next = { ...expanded.value };
+    const hasManyGroups = groups.filter((g) => g.children.length > 0).length > 2;
+    for (const group of groups) {
+      if (group.children.length === 0) continue;
+      const containsActive = group.children.some((c) => c.key === activeKey);
+      if (containsActive) {
+        next[group.key] = true;
+      } else if (!(group.key in next)) {
+        // Expand single/small trees by default; keep large 7-group trees collapsed until clicked
+        next[group.key] = !hasManyGroups;
       }
     }
+    expanded.value = next;
   },
   { immediate: true }
 );
+
+function isExpanded(key: string): boolean {
+  return Boolean(expanded.value[key]);
+}
 
 function toggleGroup(group: NavGroupItem): void {
   if (group.children.length === 0) {
     emit("select", group.key);
     return;
   }
-  collapsed.value[group.key] = !collapsed.value[group.key];
+  expanded.value = {
+    ...expanded.value,
+    [group.key]: !expanded.value[group.key],
+  };
+}
+
+function openInstanceContextMenu(event: MouseEvent, item: SidebarInstanceItem): void {
+  if (item.isHome) return;
+  event.preventDefault();
+  contextMenu.value = {
+    x: Math.min(event.clientX, window.innerWidth - 156),
+    y: Math.min(event.clientY, window.innerHeight - 96),
+    name: item.name,
+  };
+}
+
+function closeContextMenu(): void {
+  contextMenu.value = null;
+}
+
+function handleContextRename(): void {
+  if (!contextMenu.value) return;
+  const target = contextMenu.value.name;
+  closeContextMenu();
+  emit("renameInstance", target);
+}
+
+function handleContextDelete(): void {
+  if (!contextMenu.value) return;
+  const target = contextMenu.value.name;
+  closeContextMenu();
+  emit("deleteInstance", target);
 }
 
 function resolveGroupIcon(key: string) {
@@ -66,79 +138,156 @@ function resolveGroupIcon(key: string) {
       return Wrench;
     case "Overview":
       return Activity;
+    case "Script":
+      return Terminal;
+    case "Soul Zones":
+      return Flame;
+    case "Daily Task":
+      return CalendarCheck;
+    case "Liver Emperor Exclusive":
+      return Swords;
+    case "Guild":
+      return Users;
+    case "Weekly Task":
+      return Trophy;
+    case "Activity Task":
+      return Sparkles;
     default:
       return FolderCog;
   }
 }
+
+onMounted(() => {
+  window.addEventListener("click", closeContextMenu);
+  window.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") closeContextMenu();
+  });
+});
+
+onUnmounted(() => {
+  window.removeEventListener("click", closeContextMenu);
+});
 </script>
 
 <template>
   <div class="sidebar-inner">
     <div class="ui-brand">
-      <div class="ui-brand__mark" aria-hidden="true">O</div>
       <div class="ui-brand__copy">
         <p class="ui-brand__name">{{ brandTitle || "OASX" }}</p>
         <p class="ui-brand__caption">{{ brandCaption || "OAS Desktop Workbench" }}</p>
       </div>
     </div>
 
-    <nav class="ui-nav" aria-label="Workspace navigation">
-      <div v-for="group in groups" :key="group.key" class="ui-nav__group">
-        <button
-          class="ui-nav__item"
-          :class="{
-            'ui-nav__item--active':
-              group.children.length === 0 && activeKey === group.key,
-          }"
-          type="button"
-          :title="group.label"
-          :aria-expanded="
-            group.children.length > 0 ? !collapsed[group.key] : undefined
-          "
-          @click="toggleGroup(group)"
-        >
-          <component
-            :is="resolveGroupIcon(group.key)"
-            class="ui-nav__icon"
-            :size="20"
-            :stroke-width="1.8"
-            aria-hidden="true"
-          />
-          <span class="ui-nav__text">{{ group.label }}</span>
-          <ChevronDown
-            v-if="group.children.length > 0"
-            class="ui-nav__chevron"
-            :class="{ 'ui-nav__chevron--collapsed': collapsed[group.key] }"
-            :size="16"
-            :stroke-width="1.8"
-            aria-hidden="true"
-          />
-        </button>
-
-        <div
-          v-if="group.children.length > 0 && !collapsed[group.key]"
-          class="ui-nav__sub"
-        >
+    <div class="ui-nav-scroll">
+      <!-- Section 1: Script Instances (1:1 parity with OASX NavRail + right-click rename/delete) -->
+      <section
+        v-if="instances && instances.length > 0"
+        class="ui-nav-section"
+        :aria-label="instancesHeading || 'Instances'"
+      >
+        <div class="ui-nav-section__head">
+          <p class="ui-nav__label">{{ instancesHeading || "脚本实例" }}</p>
           <button
-            v-for="child in group.children"
-            :key="child.key"
-            class="ui-nav__item ui-nav__item--sub"
-            :class="{ 'ui-nav__item--active': activeKey === child.key }"
+            class="ui-nav-add-btn"
             type="button"
-            :title="child.label"
-            @click="emit('select', child.key)"
+            :title="addInstanceLabel || '新建配置'"
+            :aria-label="addInstanceLabel || '新建配置'"
+            @click="emit('addInstance')"
           >
-            <SlidersHorizontal
+            <Plus :size="15" :stroke-width="2" aria-hidden="true" />
+          </button>
+        </div>
+
+        <div class="ui-instance-list">
+          <button
+            v-for="inst in instances"
+            :key="inst.name"
+            class="ui-nav__item ui-nav__item--instance"
+            :class="{ 'ui-nav__item--active': activeInstance === inst.name }"
+            type="button"
+            :title="inst.label"
+            @click="emit('selectInstance', inst.name)"
+            @contextmenu="openInstanceContextMenu($event, inst)"
+          >
+            <Home
+              v-if="inst.isHome"
               class="ui-nav__icon"
-              :size="17"
+              :size="18"
               :stroke-width="1.8"
               aria-hidden="true"
             />
-            <span class="ui-nav__text">{{ child.label }}</span>
+            <span
+              v-else
+              class="ui-instance-dot"
+              :class="`ui-instance-dot--${inst.state || 'inactive'}`"
+              aria-hidden="true"
+            />
+            <span class="ui-nav__text">{{ inst.label }}</span>
           </button>
         </div>
-      </div>
-    </nav>
+      </section>
+
+      <!-- Section 2: Current Instance Function Tree Menu -->
+      <nav
+        class="ui-nav-section ui-nav-section--menu"
+        :aria-label="menuHeading || 'Function Menu'"
+      >
+        <p v-if="menuHeading" class="ui-nav__label">{{ menuHeading }}</p>
+
+        <div v-for="group in groups" :key="group.key" class="ui-nav__group">
+          <button
+            class="ui-nav__item"
+            :class="{
+              'ui-nav__item--active':
+                group.children.length === 0 && activeKey === group.key,
+              'ui-nav__item--group-open':
+                group.children.length > 0 && isExpanded(group.key),
+            }"
+            type="button"
+            :title="group.label"
+            :aria-expanded="
+              group.children.length > 0 ? isExpanded(group.key) : undefined
+            "
+            @click="toggleGroup(group)"
+          >
+            <component
+              :is="resolveGroupIcon(group.key)"
+              class="ui-nav__icon"
+              :size="19"
+              :stroke-width="1.8"
+              aria-hidden="true"
+            />
+            <span class="ui-nav__text">{{ group.label }}</span>
+            <ChevronDown
+              v-if="group.children.length > 0"
+              class="ui-nav__chevron"
+              :class="{ 'ui-nav__chevron--collapsed': !isExpanded(group.key) }"
+              :size="16"
+              :stroke-width="1.8"
+              aria-hidden="true"
+            />
+          </button>
+
+          <div
+            v-if="group.children.length > 0 && isExpanded(group.key)"
+            class="ui-nav__sub"
+          >
+            <button
+              v-for="child in group.children"
+              :key="child.key"
+              class="ui-nav__item ui-nav__item--sub"
+              :class="{ 'ui-nav__item--active': activeKey === child.key }"
+              type="button"
+              :title="child.label"
+              @click="emit('select', child.key)"
+            >
+              <span class="ui-nav__sub-bullet" aria-hidden="true" />
+              <span class="ui-nav__text">{{ child.label }}</span>
+            </button>
+          </div>
+        </div>
+      </nav>
+    </div>
 
     <div class="ui-rail__footer">
       <button
@@ -149,7 +298,7 @@ function resolveGroupIcon(key: string) {
         :aria-label="serverLabel"
         @click="emit('openServer')"
       >
-        <Server :size="17" :stroke-width="1.8" aria-hidden="true" />
+        <Server :size="16" :stroke-width="1.8" aria-hidden="true" />
         <span class="ui-rail__action-text">{{ serverLabel }}</span>
       </button>
       <button
@@ -160,10 +309,40 @@ function resolveGroupIcon(key: string) {
         :aria-label="settingsLabel"
         @click="emit('openSettings')"
       >
-        <Settings :size="17" :stroke-width="1.8" aria-hidden="true" />
+        <Settings :size="16" :stroke-width="1.8" aria-hidden="true" />
         <span class="ui-rail__action-text">{{ settingsLabel }}</span>
       </button>
     </div>
+
+    <!-- Right-click context menu for script instances -->
+    <Teleport to="body">
+      <div
+        v-if="contextMenu"
+        class="ui-context-menu"
+        :style="{ left: `${contextMenu.x}px`, top: `${contextMenu.y}px` }"
+        role="menu"
+        @click.stop
+      >
+        <button
+          class="ui-context-menu__item"
+          type="button"
+          role="menuitem"
+          @click="handleContextRename"
+        >
+          <Pencil :size="14" :stroke-width="1.8" aria-hidden="true" />
+          <span>{{ renameLabel || "重命名" }}</span>
+        </button>
+        <button
+          class="ui-context-menu__item ui-context-menu__item--danger"
+          type="button"
+          role="menuitem"
+          @click="handleContextDelete"
+        >
+          <Trash2 :size="14" :stroke-width="1.8" aria-hidden="true" />
+          <span>{{ deleteLabel || "删除" }}</span>
+        </button>
+      </div>
+    </Teleport>
   </div>
 </template>
 
@@ -176,23 +355,8 @@ function resolveGroupIcon(key: string) {
 }
 
 .ui-brand {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 6px 8px 20px;
-}
-
-.ui-brand__mark {
-  display: none;
-  width: 44px;
-  height: 44px;
   flex: 0 0 auto;
-  place-items: center;
-  border-radius: var(--radius-control);
-  background: var(--info-soft);
-  color: var(--info);
-  font-size: 19px;
-  font-weight: 750;
+  padding: 4px 8px 16px;
 }
 
 .ui-brand__copy {
@@ -214,48 +378,110 @@ function resolveGroupIcon(key: string) {
 .ui-brand__caption {
   margin-top: 3px;
   color: var(--text-secondary);
-  font-size: 13px;
+  font-size: 12.5px;
   line-height: 1.35;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.ui-nav {
-  flex: 1;
+/* Block scrolling container prevents WKWebView/Safari flex-shrink collapsing items */
+.ui-nav-scroll {
+  display: block;
+  flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
+  overflow-x: hidden;
   padding-right: 2px;
 }
 
-.ui-nav__group {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
+.ui-nav-section {
+  display: block;
 }
 
-.ui-nav__group + .ui-nav__group {
-  margin-top: 4px;
+.ui-nav-section--menu {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--rail-divider);
+}
+
+.ui-nav-section__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+
+.ui-nav__label {
+  margin: 0 10px 6px;
+  color: var(--text-secondary);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.ui-nav-section__head .ui-nav__label {
+  margin-bottom: 0;
+}
+
+.ui-nav-add-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--surface);
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition:
+    background var(--transition-fast),
+    color var(--transition-fast),
+    border-color var(--transition-fast);
+}
+
+.ui-nav-add-btn:hover {
+  background: var(--surface-soft);
+  color: var(--info);
+  border-color: var(--border-hover);
+}
+
+.ui-instance-list {
+  display: block;
+}
+
+.ui-nav__group {
+  display: block;
+  margin-bottom: 3px;
 }
 
 .ui-nav__item {
   display: flex;
+  flex-shrink: 0;
   width: 100%;
-  min-height: 44px;
+  min-height: 40px;
   align-items: center;
-  gap: 11px;
-  padding: 8px 11px;
+  gap: 10px;
+  padding: 7px 10px;
   border: 0;
   border-radius: var(--radius-btn);
   color: var(--text);
   background: transparent;
-  font-size: 15px;
+  font-size: 14.5px;
   font-weight: 500;
+  line-height: 1.35;
   text-align: left;
   cursor: pointer;
   transition:
     background var(--transition-fast),
     color var(--transition-fast);
+}
+
+.ui-nav__item--instance {
+  min-height: 36px;
+  padding-block: 6px;
+  margin-bottom: 2px;
 }
 
 .ui-nav__item:hover {
@@ -264,6 +490,7 @@ function resolveGroupIcon(key: string) {
 
 .ui-nav__item--active {
   background: var(--surface-active);
+  color: var(--text);
   font-weight: 600;
 }
 
@@ -272,13 +499,16 @@ function resolveGroupIcon(key: string) {
   color: var(--text-secondary);
 }
 
-.ui-nav__item--active .ui-nav__icon {
+.ui-nav__item--active .ui-nav__icon,
+.ui-nav__item--group-open .ui-nav__icon {
   color: var(--info);
 }
 
 .ui-nav__text {
+  display: block;
   min-width: 0;
-  flex: 1;
+  flex: 1 1 auto;
+  color: inherit;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -296,47 +526,83 @@ function resolveGroupIcon(key: string) {
 }
 
 .ui-nav__sub {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  margin-left: 19px;
-  padding-left: 11px;
+  display: block;
+  margin: 2px 0 6px 18px;
+  padding-left: 10px;
   border-left: 1px solid var(--rail-sub-line);
 }
 
 .ui-nav__item--sub {
-  min-height: 40px;
-  padding-block: 6px;
+  min-height: 36px;
+  padding: 6px 10px;
+  margin-bottom: 1px;
   color: var(--text-secondary);
-  font-size: 14px;
+  font-size: 13.5px;
 }
 
 .ui-nav__item--sub.ui-nav__item--active {
   color: var(--text);
+  background: var(--surface-active);
+  font-weight: 600;
+}
+
+.ui-nav__sub-bullet {
+  width: 5px;
+  height: 5px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: var(--border-strong);
+}
+
+.ui-nav__item--sub.ui-nav__item--active .ui-nav__sub-bullet {
+  background: var(--accent);
+}
+
+.ui-instance-dot {
+  width: 8px;
+  height: 8px;
+  margin-inline: 5px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: var(--text-tertiary);
+}
+
+.ui-instance-dot--running {
+  background: var(--accent);
+}
+
+.ui-instance-dot--warning {
+  background: var(--warning);
+}
+
+.ui-instance-dot--updating {
+  background: var(--info);
 }
 
 .ui-rail__footer {
+  flex: 0 0 auto;
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 8px;
-  margin-top: 16px;
-  padding-top: 16px;
+  margin-top: 12px;
+  padding-top: 12px;
   border-top: 1px solid var(--rail-divider);
 }
 
 .ui-rail__action {
   display: inline-flex;
-  min-height: 42px;
+  min-height: 40px;
   align-items: center;
   justify-content: center;
-  gap: 7px;
-  padding: 8px 10px;
+  gap: 6px;
+  padding: 6px 10px;
   border: 1px solid var(--border);
   border-radius: var(--radius-btn);
   color: var(--text);
   background: var(--surface);
-  font-size: 13.5px;
+  font-size: 13px;
   font-weight: 600;
+  white-space: nowrap;
   cursor: pointer;
   transition:
     background var(--transition-fast),
@@ -355,36 +621,42 @@ function resolveGroupIcon(key: string) {
   color: var(--info);
 }
 
-@media (max-width: 920px) and (min-width: 681px) {
-  .ui-brand {
-    justify-content: center;
-    padding: 4px 0 18px;
-  }
+.ui-context-menu {
+  position: fixed;
+  z-index: 150;
+  min-width: 140px;
+  padding: 5px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  box-shadow: var(--shadow-popover);
+}
 
-  .ui-brand__mark {
-    display: grid;
-  }
+.ui-context-menu__item {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text);
+  font-size: 13.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
 
-  .ui-brand__copy,
-  .ui-nav__text,
-  .ui-nav__chevron,
-  .ui-rail__action-text {
-    display: none;
-  }
+.ui-context-menu__item:hover {
+  background: var(--rail-hover);
+}
 
-  .ui-nav__item {
-    justify-content: center;
-    padding-inline: 8px;
-  }
+.ui-context-menu__item--danger {
+  color: var(--danger);
+}
 
-  .ui-nav__sub {
-    margin-left: 0;
-    padding-left: 0;
-    border-left: 0;
-  }
-
-  .ui-rail__footer {
-    grid-template-columns: 1fr;
-  }
+.ui-context-menu__item--danger:hover {
+  background: var(--danger-soft);
 }
 </style>

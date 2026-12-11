@@ -17,6 +17,7 @@ export class ManagedWebSocket {
   private shouldReconnect = true;
   private reconnectCount = 0;
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+  private pendingCommands: string[] = [];
   private readonly messageListeners = new Set<WsMessageListener>();
   private readonly statusListeners = new Set<WsStatusListener>();
   private readonly factory: WebSocketFactory;
@@ -57,6 +58,16 @@ export class ManagedWebSocket {
         if (this.socket !== ws) return;
         this.reconnectCount = 0;
         this.setStatus("connected");
+        if (this.pendingCommands.length > 0) {
+          const queued = this.pendingCommands.splice(0);
+          for (const cmd of queued) {
+            try {
+              ws.send(cmd);
+            } catch {
+              // Ignore failed flush
+            }
+          }
+        }
       };
 
       ws.onmessage = (event) => {
@@ -89,11 +100,16 @@ export class ManagedWebSocket {
       this.socket.send(command);
       return true;
     }
+    if (this.socket && this.socket.readyState === 0) {
+      this.pendingCommands.push(command);
+      return true;
+    }
     return false;
   }
 
   close(allowReconnect = false): void {
     this.shouldReconnect = allowReconnect;
+    this.pendingCommands = [];
     this.clearReconnectTimer();
     const ws = this.socket;
     this.socket = null;

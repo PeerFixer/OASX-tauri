@@ -77,7 +77,7 @@ onMounted(() => {
             @click="fetchUpdateInfo"
           >
             <RefreshCw :size="15" :stroke-width="1.8" aria-hidden="true" />
-            <span>刷新</span>
+            <span>{{ t("Refresh") }}</span>
           </UiButton>
           <UiButton
             variant="primary"
@@ -87,7 +87,7 @@ onMounted(() => {
             @click="handleExecuteUpdate"
           >
             <CloudDownload :size="15" :stroke-width="1.8" aria-hidden="true" />
-            <span>{{ t("Execute update") }}</span>
+            <span>{{ t("execute_update") }}</span>
           </UiButton>
         </div>
       </template>
@@ -95,7 +95,7 @@ onMounted(() => {
       <UiEmptyState
         v-if="loading"
         mode="loading"
-        title="Checking OAS repository status..."
+        :title="t('Checking update...')"
       />
 
       <UiEmptyState
@@ -106,7 +106,7 @@ onMounted(() => {
       >
         <template #actions>
           <UiButton variant="secondary" size="sm" @click="fetchUpdateInfo">
-            重试
+            {{ t("Retry") }}
           </UiButton>
         </template>
       </UiEmptyState>
@@ -121,7 +121,7 @@ onMounted(() => {
           <strong class="updater-summary__value">{{ info.branch || "—" }}</strong>
         </div>
         <div class="updater-summary__item">
-          <span class="updater-summary__label">OAS 状态</span>
+          <span class="updater-summary__label">{{ t("OAS Status") }}</span>
           <UiBadge :tone="info.is_update ? 'warning' : 'accent'">
             {{
               info.is_update
@@ -199,7 +199,7 @@ onMounted(() => {
 
     <UiModal
       :open="updateResultModalOpen"
-      :title="t('Execute update')"
+      :title="t('execute_update')"
       @close="updateResultModalOpen = false"
     >
       <p class="update-result-copy">{{ updateResultText }}</p>

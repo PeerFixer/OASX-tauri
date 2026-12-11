@@ -167,7 +167,7 @@ onUnmounted(() => {
       <slot name="prefix" :selected="selectedOption" />
       <span class="ui-select__copy">
         <strong class="ui-select__label-text">
-          {{ selectedOption?.label ?? placeholder }}
+          {{ selectedOption?.label ?? (modelValue || placeholder) }}
         </strong>
         <small v-if="rich && selectedOption?.subtitle" class="ui-select__sub">
           {{ selectedOption.subtitle }}

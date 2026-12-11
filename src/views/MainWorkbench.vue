@@ -4,7 +4,10 @@ import MarkdownIt from "markdown-it";
 import DOMPurify from "dompurify";
 import { ExternalLink } from "lucide-vue-next";
 import AppShell from "@/components/shell/AppShell.vue";
-import SidebarNav, { type NavGroupItem } from "@/components/shell/SidebarNav.vue";
+import SidebarNav, {
+  type NavGroupItem,
+  type SidebarInstanceItem,
+} from "@/components/shell/SidebarNav.vue";
 import InstanceSwitcher, {
   type InstanceItem,
 } from "@/components/shell/InstanceSwitcher.vue";
@@ -45,6 +48,27 @@ const navGroups = computed<NavGroupItem[]>(() =>
     })),
   }))
 );
+
+// Instance items for SidebarNav quick list + right-click menu
+const sidebarInstances = computed<SidebarInstanceItem[]>(() =>
+  navStore.navNameList.map((name) => ({
+    name,
+    label: name === "Home" ? t("Home") : name,
+    isHome: name === "Home",
+    state: name === "Home" ? undefined : scriptStore.instances[name]?.state ?? "inactive",
+  }))
+);
+
+const windowBreadcrumb = computed(() => {
+  if (navStore.settingsActive) {
+    return `OASX / ${t("Setting")}`;
+  }
+  const scriptLabel =
+    navStore.selectedScript === "Home"
+      ? t("Home")
+      : navStore.selectedScript.toUpperCase();
+  return `OASX / ${scriptLabel} / ${t(navStore.selectedMenu)}`;
+});
 
 // Instance items for right-side InstanceSwitcher
 const instanceItems = computed<InstanceItem[]>(() =>
@@ -222,16 +246,32 @@ function openReleaseDownload(): void {
 </script>
 
 <template>
-  <AppShell brand-title="OASX">
+  <AppShell brand-title="OASX" :breadcrumb="windowBreadcrumb">
     <template #rail="{ closeDrawer }">
       <SidebarNav
         brand-title="OASX"
         :brand-caption="appStore.address"
+        :instances="sidebarInstances"
+        :active-instance="navStore.selectedScript"
+        :instances-heading="t('Instances')"
+        :menu-heading="`${t('Function Menu')} · ${navStore.selectedScript === 'Home' ? t('Home') : navStore.selectedScript}`"
+        :add-instance-label="t('Add Config')"
+        :rename-label="t('Rename')"
+        :delete-label="t('Delete')"
         :groups="navGroups"
         :active-key="navStore.settingsActive ? '' : navStore.selectedMenu"
         :server-label="t('Local Deploy')"
         :settings-label="t('Setting')"
         :active-footer="navStore.settingsActive ? 'settings' : null"
+        @select-instance="
+          (name) => {
+            navStore.switchScript(name);
+            closeDrawer();
+          }
+        "
+        @add-instance="openAddModal"
+        @rename-instance="openRenameModal"
+        @delete-instance="openDeleteModal"
         @select="
           (key) => {
             void navStore.switchContent(key);
@@ -297,7 +337,7 @@ function openReleaseDownload(): void {
     <!-- Add Config Modal -->
     <UiModal
       :open="addModalOpen"
-      :title="t('Config add')"
+      :title="t('Add new config')"
       @close="addModalOpen = false"
     >
       <div class="ui-stack">
@@ -308,7 +348,7 @@ function openReleaseDownload(): void {
         />
         <UiSelect
           v-model="addTemplate"
-          :label="t('Config copy from exist')"
+          :label="t('Copy from existing config')"
           :options="templateOptions"
         />
       </div>
@@ -361,7 +401,7 @@ function openReleaseDownload(): void {
       @close="deleteModalOpen = false"
     >
       <p class="ui-note">
-        {{ t("Are you sure you want to delete") }} "{{ deleteTarget }}"?
+        {{ t("Are you sure to delete") }} "{{ deleteTarget }}"?
       </p>
       <template #footer>
         <UiButton variant="secondary" @click="deleteModalOpen = false">

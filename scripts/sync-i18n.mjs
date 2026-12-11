@@ -191,6 +191,16 @@ const constants = parseI18nConstants(path.join(dartI18nDir, "i18n_content.dart")
 const zhCn = parseDartTranslationMaps(path.join(dartI18nDir, "i18n_cn.dart"), constants);
 const enUsBase = parseDartTranslationMaps(path.join(dartI18nDir, "i18n_us.dart"), constants);
 
+// Also merge additional OAS bundled translations if present
+const oasAddZhPath = path.resolve(
+  projectRoot,
+  "../OnmyojiAutoScript/assets/i18n/zh-CN.json"
+);
+if (fs.existsSync(oasAddZhPath)) {
+  const oasAddZh = JSON.parse(fs.readFileSync(oasAddZhPath, "utf8"));
+  Object.assign(zhCn, oasAddZh);
+}
+
 const enUs = { ...enUsBase };
 for (const key of Object.keys(zhCn)) {
   if (!(key in enUs)) {

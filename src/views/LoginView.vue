@@ -56,7 +56,7 @@ async function handleSubmit(): Promise<void> {
 
 <template>
   <div class="workbench-root">
-    <WindowTitlebar :with-rail="false" />
+    <WindowTitlebar :with-rail="false" :breadcrumb="`OASX / ${t('Login')}`" />
     <main class="login-canvas">
       <div class="login-container">
         <UiCard

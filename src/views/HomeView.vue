@@ -48,7 +48,7 @@ onMounted(async () => {
     <UiEmptyState
       v-if="loading"
       mode="loading"
-      title="Loading README..."
+      :title="t('Loading README...')"
     />
     <article
       v-else

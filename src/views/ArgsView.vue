@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, ref } from "vue";
+import { ChevronDown } from "lucide-vue-next";
 import UiCard from "@/components/ui/UiCard.vue";
 import UiEmptyState from "@/components/ui/UiEmptyState.vue";
 import UiButton from "@/components/ui/UiButton.vue";
@@ -14,11 +15,19 @@ const appStore = useAppStore();
 const argsStore = useArgsStore();
 const navStore = useNavStore();
 
+const collapsedGroups = ref<Record<string, boolean>>({});
 const singleColumn = computed(() => argsStore.groups.length <= 1);
 
 function stepLabel(idx: number): string {
   const num = idx + 1;
   return num < 10 ? `0${num} · GROUP` : `${num} · GROUP`;
+}
+
+function toggleGroup(groupName: string): void {
+  collapsedGroups.value = {
+    ...collapsedGroups.value,
+    [groupName]: !collapsedGroups.value[groupName],
+  };
 }
 
 async function handleSubmit(
@@ -46,7 +55,7 @@ function retryLoad(): void {
   <UiEmptyState
     v-if="argsStore.loading"
     mode="loading"
-    :title="`Loading ${t(navStore.selectedMenu)}...`"
+    :title="`${t(navStore.selectedMenu)}...`"
   />
 
   <UiEmptyState
@@ -57,7 +66,7 @@ function retryLoad(): void {
   >
     <template #actions>
       <UiButton variant="secondary" size="sm" @click="retryLoad">
-        重试
+        {{ t("Retry") }}
       </UiButton>
     </template>
   </UiEmptyState>
@@ -79,7 +88,30 @@ function retryLoad(): void {
       :step="stepLabel(idx)"
       :title="t(group.groupName)"
     >
-      <div class="arg-group-list">
+      <template #head-extra>
+        <button
+          class="group-toggle-btn"
+          type="button"
+          :aria-expanded="!collapsedGroups[group.groupName]"
+          :aria-label="t(group.groupName)"
+          @click="toggleGroup(group.groupName)"
+        >
+          <ChevronDown
+            class="group-toggle-icon"
+            :class="{
+              'group-toggle-icon--collapsed': collapsedGroups[group.groupName],
+            }"
+            :size="18"
+            :stroke-width="1.8"
+            aria-hidden="true"
+          />
+        </button>
+      </template>
+
+      <div
+        v-if="!collapsedGroups[group.groupName]"
+        class="arg-group-list"
+      >
         <ArgFieldRow
           v-for="item in group.members"
           :key="`${group.groupName}:${item.name}`"
@@ -100,5 +132,34 @@ function retryLoad(): void {
   display: flex;
   flex-direction: column;
   container-type: inline-size;
+}
+
+.group-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition:
+    background var(--transition-fast),
+    border-color var(--transition-fast);
+}
+
+.group-toggle-btn:hover {
+  background: var(--surface-soft);
+  border-color: var(--border-hover);
+}
+
+.group-toggle-icon {
+  transition: transform var(--transition-fast);
+}
+
+.group-toggle-icon--collapsed {
+  transform: rotate(-90deg);
 }
 </style>
