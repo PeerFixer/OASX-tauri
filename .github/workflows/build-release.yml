@@ -1,0 +1,220 @@
+name: Build OASX Desktop (Windows & macOS)
+
+on:
+  workflow_dispatch:
+    inputs:
+      npm_registry:
+        description: "Override npm registry URL (default: official npmjs.org)"
+        required: false
+        default: "https://registry.npmjs.org"
+        type: string
+      cargo_mirror:
+        description: "Optional Cargo sparse index mirror URL (leave empty for crates.io, e.g. sparse+https://rsproxy.cn/index/)"
+        required: false
+        default: ""
+        type: string
+      macos_target:
+        description: "macOS target architecture"
+        required: false
+        default: "universal-apple-darwin"
+        type: choice
+        options:
+          - universal-apple-darwin
+          - aarch64-apple-darwin
+          - x86_64-apple-darwin
+      create_release:
+        description: "Also publish installers to GitHub Releases"
+        required: false
+        default: false
+        type: boolean
+      release_tag:
+        description: "Release tag (optional, only used when create_release is true)"
+        required: false
+        default: ""
+        type: string
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build (${{ matrix.label }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: windows-x64
+            os: windows-latest
+            bundles: nsis
+          - label: macos
+            os: macos-latest
+            bundles: dmg
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Safety check (no local secrets or mirror files committed)
+        shell: pwsh
+        run: |
+          $forbidden = @(".env", ".npmrc", "src-tauri/.cargo/config.toml")
+          foreach ($f in $forbidden) {
+            if (Test-Path $f) {
+              Write-Warning "Removing unexpected local file from workspace: $f"
+              Remove-Item -Path $f -Force
+            }
+          }
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.os == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || 'x86_64-pc-windows-msvc' }}
+
+      - name: Rust cache
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: "./src-tauri -> target"
+
+      - name: Configure optional Cargo mirror override
+        if: inputs.cargo_mirror != ''
+        shell: pwsh
+        run: |
+          $mirror = "${{ inputs.cargo_mirror }}".Trim()
+          if ($mirror) {
+            $cargoDir = Join-Path $HOME ".cargo"
+            New-Item -ItemType Directory -Path $cargoDir -Force | Out-Null
+            $cfg = @(
+              "[source.crates-io]",
+              'replace-with = "custom-mirror"',
+              "",
+              "[source.custom-mirror]",
+              "registry = `"$mirror`""
+            ) -join "`n"
+            [System.IO.File]::WriteAllText((Join-Path $cargoDir "config.toml"), $cfg + "`n", [System.Text.UTF8Encoding]::new($false))
+            Write-Host "Configured Cargo mirror: $mirror"
+          }
+
+      - name: Install frontend dependencies
+        shell: pwsh
+        env:
+          npm_config_registry: ${{ inputs.npm_registry != '' && inputs.npm_registry || 'https://registry.npmjs.org' }}
+        run: |
+          Write-Host "Using npm registry: $env:npm_config_registry"
+          npm ci --registry="$env:npm_config_registry"
+
+      - name: Run frontend typecheck & tests
+        shell: pwsh
+        run: |
+          npm run typecheck
+          npm test
+
+      - name: Build Tauri app (Windows x64)
+        if: matrix.os == 'windows-latest'
+        shell: pwsh
+        run: |
+          npm run tauri -- build --bundles nsis
+
+      - name: Build Tauri app (macOS)
+        if: matrix.os == 'macos-latest'
+        shell: pwsh
+        run: |
+          $target = if ("${{ inputs.macos_target }}".Trim()) { "${{ inputs.macos_target }}".Trim() } else { "universal-apple-darwin" }
+          Write-Host "Building macOS target: $target"
+          npm run tauri -- build --target $target --bundles dmg
+
+      - name: Collect build outputs & generate SHA256
+        shell: pwsh
+        run: |
+          $outDir = "release-artifacts/${{ matrix.label }}"
+          New-Item -ItemType Directory -Path $outDir -Force | Out-Null
+
+          if ("${{ matrix.os }}" -eq "windows-latest") {
+            # Collect NSIS installer (.exe)
+            Get-ChildItem -Path "src-tauri/target/release/bundle/nsis" -Filter "*.exe" | ForEach-Object {
+              Copy-Item $_.FullName -Destination $outDir -Force
+            }
+            # Also package standalone portable OASX.exe into a zip
+            $exePath = "src-tauri/target/release/OASX.exe"
+            if (Test-Path $exePath) {
+              $portableZip = Join-Path $outDir "OASX-win64-portable.zip"
+              Compress-Archive -Path $exePath -DestinationPath $portableZip -Force
+            }
+          } else {
+            $target = if ("${{ inputs.macos_target }}".Trim()) { "${{ inputs.macos_target }}".Trim() } else { "universal-apple-darwin" }
+            $dmgDir = "src-tauri/target/$target/release/bundle/dmg"
+            Get-ChildItem -Path $dmgDir -Filter "*.dmg" | ForEach-Object {
+              Copy-Item $_.FullName -Destination $outDir -Force
+            }
+          }
+
+          $files = Get-ChildItem -Path $outDir -File
+          if (-not $files) {
+            throw "No build artifacts found in $outDir"
+          }
+          foreach ($f in $files) {
+            $hash = (Get-FileHash -Path $f.FullName -Algorithm SHA256).Hash.ToLower()
+            "$hash  $($f.Name)" | Out-File -FilePath "$($f.FullName).sha256" -Encoding ascii -NoNewline
+            Write-Host "Artifact: $($f.Name) ($([math]::Round($f.Length / 1MB, 2)) MB) SHA256=$hash"
+          }
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: oasx-${{ matrix.label }}
+          path: release-artifacts/${{ matrix.label }}/*
+          retention-days: 14
+
+  publish-release:
+    name: Publish GitHub Release
+    needs: build
+    if: github.ref_type == 'tag' || inputs.create_release == true
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: all-artifacts
+          merge-multiple: true
+
+      - name: Create or update GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $shortSha = "${{ github.sha }}".Substring(0, 8)
+          if ("${{ github.ref_type }}" -eq "tag") {
+            $tag = "${{ github.ref_name }}"
+          } elseif ("${{ inputs.release_tag }}".Trim()) {
+            $tag = "${{ inputs.release_tag }}".Trim()
+          } else {
+            $tag = "oasx-$shortSha"
+          }
+
+          $files = Get-ChildItem -Path "all-artifacts" -File | Select-Object -ExpandProperty FullName
+          $prevEap = $ErrorActionPreference
+          $ErrorActionPreference = "Continue"
+          gh release view $tag *> $null
+          $releaseExists = ($LASTEXITCODE -eq 0)
+          $ErrorActionPreference = $prevEap
+
+          if ($releaseExists) {
+            Write-Host "Release $tag already exists, uploading assets with --clobber..."
+            gh release upload $tag @files --clobber
+          } else {
+            Write-Host "Creating new release $tag..."
+            gh release create $tag @files `
+              --title "OASX Desktop ($tag)" `
+              --notes "OASX Tauri desktop builds for Windows (x64 NSIS installer + portable zip) and macOS (.dmg)." `
+              --generate-notes
+          }
