@@ -191,6 +191,7 @@ jobs:
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
         run: |
           $shortSha = "${{ github.sha }}".Substring(0, 8)
           if ("${{ github.ref_type }}" -eq "tag") {
@@ -214,6 +215,7 @@ jobs:
           } else {
             Write-Host "Creating new release $tag..."
             gh release create $tag @files `
+              --target "${{ github.sha }}" `
               --title "OASX Desktop ($tag)" `
               --notes "OASX Tauri desktop builds for Windows (x64 NSIS installer + portable zip) and macOS (.dmg)." `
               --generate-notes
