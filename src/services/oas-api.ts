@@ -532,7 +532,7 @@ export class OasApiClient {
     const res = await httpRequest<Record<string, unknown>>(
       this.getBaseUrl(),
       `/screen/${encodeURIComponent(scriptName)}/capture`,
-      { method: "POST", timeoutMs: 20000 }
+      { method: "POST", timeoutMs: 25000 }
     );
     if (!res.ok || !res.data) {
       return { ok: false, data: null, error: res.error ?? "Screen capture failed", status: res.status };
